@@ -36,8 +36,7 @@ class AnimeRepository {
   /// Details are not cached: the screen loads them once per visit.
   Future<AnimeDetails> details(AnimeId id) async {
     AnimeException? failure;
-    for (final source in _sources) {
-      if (source is! AnimeDetailsSource) continue;
+    for (final source in _sources.whereType<AnimeDetailsSource>()) {
       try {
         return await source.details(id);
       } on AnimeException catch (error) {

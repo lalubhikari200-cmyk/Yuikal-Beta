@@ -30,7 +30,7 @@ Future<void> _initSupabase() async {
   if (_supabaseUrl.isEmpty || _supabaseKey.isEmpty) return;
   await Supabase.initialize(
     url: _supabaseUrl,
-    anonKey: _supabaseKey,
+    publishableKey: _supabaseKey,
     // Disable Realtime for now; re-enable when live feed features are built.
     realtimeClientOptions: const RealtimeClientOptions(eventsPerSecond: 0),
   );

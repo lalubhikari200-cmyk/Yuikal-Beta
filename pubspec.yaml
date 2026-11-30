@@ -16,7 +16,7 @@ dependencies:
   http: ^1.2.0
   # Supabase Flutter SDK — auth, database, realtime, storage.
   # Credentials are injected at build time via --dart-define, never hardcoded.
-  supabase_flutter: ^2.8.4
+  supabase_flutter: ^2.13.0
 
 dev_dependencies:
   flutter_test:

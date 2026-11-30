@@ -112,10 +112,9 @@ enum WatchlistStatus { idle, loading, ready, error }
 /// Screens listen to it, so Home and Details always show the same state.
 class WatchlistService extends ChangeNotifier {
   WatchlistService({
-    required WatchlistStore store,
-    required String? Function() userId,
-  })  : _store = store,
-        _userId = userId;
+    required this._store,
+    required this._userId,
+  });
 
   final WatchlistStore _store;
   final String? Function() _userId;

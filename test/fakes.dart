@@ -40,7 +40,7 @@ class FakeSource implements AnimeDataSource {
   Future<List<Anime>> search(String query) => _run('search:$query');
 }
 
-/// A source that also supports details. Returns "Show <id>" unless overridden.
+/// A source that also supports details. Returns `"Show <id>"` unless overridden.
 class DetailsFake extends FakeSource implements AnimeDetailsSource {
   DetailsFake(super.answer, {this.onDetails});
 

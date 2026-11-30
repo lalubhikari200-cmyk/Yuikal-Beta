@@ -7,7 +7,6 @@ import 'package:yuikal/data/anime_exception.dart';
 import 'package:yuikal/data/anime_repository.dart';
 import 'package:yuikal/data/tenrai/tenrai_data_source.dart';
 import 'package:yuikal/models/anime.dart';
-import 'package:yuikal/models/anime_details.dart';
 
 import '../fakes.dart';
 

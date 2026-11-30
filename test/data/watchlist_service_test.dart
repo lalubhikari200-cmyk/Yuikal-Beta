@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:yuikal/data/anime_exception.dart';
 import 'package:yuikal/data/supabase/watchlist_service.dart';
 import 'package:yuikal/models/anime.dart';
 
