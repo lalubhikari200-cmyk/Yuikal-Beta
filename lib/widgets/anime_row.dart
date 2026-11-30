@@ -2,15 +2,21 @@ import 'package:material_ui/material_ui.dart';
 
 import '../models/anime.dart';
 import '../theme.dart';
-import 'poster_art.dart';
+import 'poster_image.dart';
 import 'press_card.dart';
-import 'show_message.dart';
-
 /// Sideways-scrolling row of poster cards.
 class AnimeRow extends StatelessWidget {
-  const AnimeRow({super.key, required this.items, this.subtitleColor = AppColors.mutedText});
+  const AnimeRow({
+    super.key,
+    required this.items,
+    required this.subtitle,
+    required this.onOpen,
+    this.subtitleColor = AppColors.mutedText,
+  });
 
   final List<Anime> items;
+  final String Function(Anime anime) subtitle;
+  final ValueChanged<Anime> onOpen;
   final Color subtitleColor;
 
   @override
@@ -25,13 +31,13 @@ class AnimeRow extends StatelessWidget {
             Padding(
               padding: EdgeInsets.only(right: anime == items.last ? 0 : 12),
               child: PressCard(
-                onTap: () => showMessage(context, '${anime.title}: details are coming later'),
+                onTap: () => onOpen(anime),
                 child: SizedBox(
                   width: 128,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      PosterArt(anime.art, width: 128, height: 176),
+                      PosterImage(anime.imageUrl, width: 128, height: 176),
                       const SizedBox(height: 6),
                       Text(
                         anime.title,
@@ -40,7 +46,7 @@ class AnimeRow extends StatelessWidget {
                         style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
                       ),
                       Text(
-                        anime.subtitle,
+                        subtitle(anime),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(fontSize: 12, color: subtitleColor),

@@ -12,6 +12,11 @@ dependencies:
     sdk: flutter
   # Official Material widgets package (replaces package:flutter/material.dart).
   material_ui: ^1.8.0
+  # Official Dart HTTP client, for the Tenrai API.
+  http: ^1.2.0
+  # Supabase Flutter SDK — auth, database, realtime, storage.
+  # Credentials are injected at build time via --dart-define, never hardcoded.
+  supabase_flutter: ^2.8.4
 
 dev_dependencies:
   flutter_test:

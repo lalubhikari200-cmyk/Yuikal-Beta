@@ -1,16 +1,26 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../data/supabase/watchlist_service.dart';
 import '../models/anime.dart';
 import '../theme.dart';
-import 'poster_art.dart';
+import 'poster_image.dart';
 import 'press_card.dart';
 import 'show_message.dart';
 
 /// Large swipeable banner with page dots.
 class TrendingBanner extends StatefulWidget {
-  const TrendingBanner({super.key, required this.items});
+  const TrendingBanner({
+    super.key,
+    required this.items,
+    required this.onOpen,
+    this.watchlist,
+  });
 
   final List<Anime> items;
+  final ValueChanged<Anime> onOpen;
+
+  /// Defaults to the app-wide wishlist. Tests pass their own.
+  final WatchlistService? watchlist;
 
   @override
   State<TrendingBanner> createState() => _TrendingBannerState();
@@ -18,20 +28,39 @@ class TrendingBanner extends StatefulWidget {
 
 class _TrendingBannerState extends State<TrendingBanner> {
   final _controller = PageController();
-  // Kept only while the app is open; saving comes with the backend later.
-  final _watchlist = <String>{};
   int _page = 0;
+
+  WatchlistService get _service => widget.watchlist ?? watchlistService;
+
+  @override
+  void initState() {
+    super.initState();
+    _service.addListener(_onWatchlistChanged);
+  }
 
   @override
   void dispose() {
+    _service.removeListener(_onWatchlistChanged);
     _controller.dispose();
     super.dispose();
   }
 
-  void _toggle(String title) {
-    setState(() {
-      if (!_watchlist.remove(title)) _watchlist.add(title);
-    });
+  void _onWatchlistChanged() {
+    if (mounted) setState(() {});
+  }
+
+  /// Saves or removes [id]. Signed-out users get a sign-in hint instead.
+  Future<void> _toggle(AnimeId id) async {
+    final service = _service;
+    if (!service.isSignedIn) {
+      showMessage(context, watchlistSignInHint);
+      return;
+    }
+    try {
+      await service.toggle(id);
+    } on WatchlistException catch (error) {
+      if (mounted) showMessage(context, error.message);
+    }
   }
 
   @override
@@ -46,7 +75,7 @@ class _TrendingBannerState extends State<TrendingBanner> {
             onPageChanged: (page) => setState(() => _page = page),
             itemBuilder: (context, index) => Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: _slide(widget.items[index]),
+              child: _slide(widget.items[index], index + 1),
             ),
           ),
         ),
@@ -71,10 +100,16 @@ class _TrendingBannerState extends State<TrendingBanner> {
     );
   }
 
-  Widget _slide(Anime anime) {
-    final added = _watchlist.contains(anime.title);
+  Widget _slide(Anime anime, int rank) {
+    final added = _service.isSaved(anime.id);
+    final pending = _service.isPending(anime.id);
+    final subtitle = [
+      '#$rank Trending',
+      if (anime.genres.isNotEmpty) anime.genres.first,
+      anime.ratingLabel,
+    ].join(' · ');
     return PressCard(
-      onTap: () => showMessage(context, '${anime.title}: details are coming later'),
+      onTap: () => widget.onOpen(anime),
       child: Container(
         foregroundDecoration: BoxDecoration(
           borderRadius: BorderRadius.circular(22),
@@ -85,7 +120,7 @@ class _TrendingBannerState extends State<TrendingBanner> {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              PosterArt(anime.art, radius: 0),
+              PosterImage(anime.imageUrl, radius: 0),
               Positioned(
                 left: 0,
                 right: 0,
@@ -106,7 +141,7 @@ class _TrendingBannerState extends State<TrendingBanner> {
                               style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
                             ),
                             Text(
-                              anime.subtitle,
+                              subtitle,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(fontSize: 12, color: Color(0xFFBDB5D6)),
@@ -116,7 +151,7 @@ class _TrendingBannerState extends State<TrendingBanner> {
                       ),
                       const SizedBox(width: 12),
                       FilledButton(
-                        onPressed: () => _toggle(anime.title),
+                        onPressed: pending ? null : () => _toggle(anime.id),
                         style: FilledButton.styleFrom(
                           backgroundColor: AppColors.purple,
                           foregroundColor: Colors.white,

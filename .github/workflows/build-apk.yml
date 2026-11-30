@@ -28,8 +28,15 @@ jobs:
       - run: flutter --version
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos
+      # Tests use FakeSource and do not need Supabase credentials.
       - run: flutter test
-      - run: flutter build apk --debug
+      # Pass credentials from GitHub repository secrets (Settings → Secrets).
+      # If the secrets are not set the APK builds fine; Supabase is simply inactive.
+      - name: Build APK
+        run: |
+          flutter build apk --debug \
+            --dart-define=SUPABASE_URL=${{ secrets.SUPABASE_URL }} \
+            --dart-define=SUPABASE_KEY=${{ secrets.SUPABASE_KEY }}
       - name: Publish APK
         env:
           GH_TOKEN: ${{ github.token }}
@@ -38,4 +45,4 @@ jobs:
           gh release create "preview-${{ github.run_number }}-${{ github.run_attempt }}" YUIKAL-preview.apk \
             --prerelease --target "${{ github.sha }}" \
             --title "YUIKAL preview ${{ github.run_number }}" \
-            --notes "Test build with sample data."
+            --notes "Supabase wired (backend active only when secrets are set)."

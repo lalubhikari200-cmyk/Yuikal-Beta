@@ -1,20 +1,41 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../data/sample_anime.dart';
+import '../data/anime_repository.dart';
+import '../data/supabase/watchlist_service.dart';
+import '../models/anime.dart';
 import '../theme.dart';
+import 'anime_details_screen.dart';
 import '../widgets/anime_row.dart';
+import '../widgets/anime_section.dart';
 import '../widgets/home_header.dart';
 import '../widgets/section_title.dart';
 import '../widgets/trending_banner.dart';
 import '../widgets/update_tile.dart';
 
 class HomeScreen extends StatelessWidget {
-  const HomeScreen({super.key});
+  const HomeScreen({
+    super.key,
+    required this.repository,
+    required this.onSearch,
+    this.watchlist,
+  });
+
+  final AnimeRepository repository;
+  final ValueChanged<String> onSearch;
+
+  /// Null in the app (uses the Supabase-backed singleton). Tests pass a fake.
+  final WatchlistService? watchlist;
 
   @override
   Widget build(BuildContext context) {
     const sectionGap = SizedBox(height: 18);
     const titleGap = SizedBox(height: 4);
+    void open(Anime anime) => openAnimeDetails(
+          context,
+          repository,
+          anime,
+          watchlist: watchlist,
+        );
 
     // SingleChildScrollView keeps every section alive, so the banner page and
     // watchlist button do not reset while scrolling.
@@ -26,30 +47,67 @@ class HomeScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 20),
-              child: HomeHeader(),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: HomeHeader(onSearch: onSearch),
             ),
             sectionGap,
             const SectionTitle('Trending Anime'),
             titleGap,
-            const TrendingBanner(items: trendingAnime),
+            AnimeSection(
+              load: repository.trending,
+              height: 235,
+              builder: (items) => TrendingBanner(
+                items: items,
+                onOpen: open,
+                watchlist: watchlist,
+              ),
+            ),
             sectionGap,
             const SectionTitle('Ongoing Anime'),
             titleGap,
-            const AnimeRow(items: ongoingAnime),
+            AnimeSection(
+              load: repository.ongoing,
+              height: 224,
+              builder: (items) => AnimeRow(
+                items: items,
+                subtitle: (anime) => anime.ratingAndGenre,
+                onOpen: open,
+              ),
+            ),
             sectionGap,
             const SectionTitle('Upcoming Anime'),
             titleGap,
-            const AnimeRow(items: upcomingAnime, subtitleColor: AppColors.upcoming),
+            AnimeSection(
+              load: repository.upcoming,
+              height: 224,
+              builder: (items) => AnimeRow(
+                items: items,
+                subtitle: (anime) => anime.releaseAndGenre,
+                onOpen: open,
+                subtitleColor: AppColors.upcoming,
+              ),
+            ),
             sectionGap,
             const SectionTitle('Recently Updated'),
             titleGap,
-            for (final update in recentUpdates)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-                child: UpdateTile(update),
+            AnimeSection(
+              load: repository.recentlyAired,
+              height: 280,
+              builder: (items) => Column(
+                children: [
+                  for (final anime in items)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+                      child: UpdateTile(
+                        anime,
+                        subtitle: anime.broadcast?.label ?? anime.ratingAndGenre,
+                        onOpen: open,
+                      ),
+                    ),
+                ],
               ),
+            ),
           ],
         ),
       ),

@@ -2,6 +2,9 @@
 .env.*
 !.env.example
 
+# Build-time credentials (copy dart_defines/local.json.example → local.json)
+dart_defines/local.json
+
 # Flutter build output
 .dart_tool/
 build/

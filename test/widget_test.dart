@@ -1,36 +1,81 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:yuikal/data/anime_exception.dart';
+import 'package:yuikal/data/anime_repository.dart';
 import 'package:yuikal/main.dart';
+import 'package:yuikal/screens/search_screen.dart';
+import 'package:yuikal/widgets/bottom_nav.dart';
+
+import 'fakes.dart';
+
+Future<void> settle(WidgetTester tester) async {
+  for (var i = 0; i < 10; i++) {
+    await tester.pump(const Duration(milliseconds: 50));
+  }
+}
+
+Finder navItem(String label) =>
+    find.descendant(of: find.byType(BottomNav), matching: find.text(label));
+
+Finder get searchBox => find.descendant(
+      of: find.byType(SearchScreen),
+      matching: find.byType(EditableText),
+    );
+
+void usePhoneScreen(WidgetTester tester) {
+  tester.view.physicalSize = const Size(390, 844);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+}
 
 void main() {
-  testWidgets('Home screen shows all sections and tabs switch', (tester) async {
-    // A normal phone width.
-    tester.view.physicalSize = const Size(390, 844);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
+  testWidgets('Home loads; Search debounces and shows empty state', (tester) async {
+    usePhoneScreen(tester);
+    final source = FakeSource((request) => switch (request) {
+          'search:zzzz' => [],
+          _ when request.startsWith('search:') => [anime(9, 'Found Show')],
+          _ => [anime(1, 'Home Show')],
+        });
+    await tester.pumpWidget(YuikalApp(repository: AnimeRepository([source])));
+    await settle(tester);
+    expect(find.text('Home Show'), findsWidgets);
 
-    await tester.pumpWidget(const YuikalApp());
+    await tester.tap(navItem('Search'));
+    await settle(tester);
+    await tester.enterText(searchBox, 'na');
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.enterText(searchBox, 'naru');
+    await tester.pump(const Duration(milliseconds: 600));
+    await settle(tester);
+    expect(source.calls.where((c) => c.startsWith('search:')), ['search:naru']);
+    expect(find.text('Found Show'), findsOneWidget);
 
-    for (final text in [
-      'Your Anime World, Connected.',
-      'Trending Anime',
-      'Ongoing Anime',
-      'Upcoming Anime',
-      'Recently Updated',
-      'Home',
-      'Search',
-      'Watchlist',
-      'Profile',
-    ]) {
-      expect(find.text(text), findsOneWidget);
-    }
+    await tester.enterText(searchBox, 'zzzz');
+    await tester.pump(const Duration(milliseconds: 600));
+    await settle(tester);
+    expect(find.text('No anime found for "zzzz".'), findsOneWidget);
 
-    await tester.tap(find.text('+ Watchlist').first);
-    await tester.pump();
-    expect(find.text('✓ Added'), findsOneWidget);
+    await tester.tap(navItem('Profile'));
+    await settle(tester);
+    expect(
+      find.text('Sign in is unavailable without backend keys.'),
+      findsOneWidget,
+    );
+  });
 
-    await tester.tap(find.text('Profile'));
-    await tester.pumpAndSettle();
-    expect(find.text('Profile screen is coming soon'), findsOneWidget);
+  testWidgets('shows an error and recovers with "Try again"', (tester) async {
+    usePhoneScreen(tester);
+    var online = false;
+    final source = FakeSource((_) => online
+        ? [anime(1, 'Home Show')]
+        : throw const AnimeException(AnimeErrorKind.network, 'offline'));
+    await tester.pumpWidget(YuikalApp(repository: AnimeRepository([source])));
+    await settle(tester);
+    expect(find.text('Try again'), findsNWidgets(4));
+
+    online = true;
+    await tester.tap(find.text('Try again').first);
+    await settle(tester);
+    expect(find.text('Try again'), findsNWidgets(3));
   });
 }

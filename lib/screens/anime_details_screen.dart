@@ -1,0 +1,475 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../data/anime_exception.dart';
+import '../data/anime_repository.dart';
+import '../data/supabase/watchlist_service.dart';
+import '../models/anime.dart';
+import '../models/anime_details.dart';
+import '../theme.dart';
+import '../widgets/poster_image.dart';
+import '../widgets/show_message.dart';
+import '../widgets/status_views.dart';
+
+/// Opens the details page for [anime]. Used by Home and Search.
+void openAnimeDetails(
+  BuildContext context,
+  AnimeRepository repository,
+  Anime anime, {
+  WatchlistService? watchlist,
+}) {
+  Navigator.of(context).push(
+    MaterialPageRoute(
+      builder: (_) => AnimeDetailsScreen(
+        repository: repository,
+        anime: anime,
+        watchlist: watchlist,
+      ),
+    ),
+  );
+}
+
+/// Full page for one anime. [anime] is only used to show its title and
+/// poster while the full details load.
+class AnimeDetailsScreen extends StatefulWidget {
+  const AnimeDetailsScreen({
+    super.key,
+    required this.repository,
+    required this.anime,
+    this.watchlist,
+  });
+
+  final AnimeRepository repository;
+  final Anime anime;
+
+  /// Defaults to the app-wide wishlist. Tests pass their own.
+  final WatchlistService? watchlist;
+
+  @override
+  State<AnimeDetailsScreen> createState() => _AnimeDetailsScreenState();
+}
+
+class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
+  late Future<AnimeDetails> _future;
+
+  WatchlistService get _watchlist => widget.watchlist ?? watchlistService;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = _load();
+    _watchlist.addListener(_onWatchlistChanged);
+  }
+
+  @override
+  void dispose() {
+    _watchlist.removeListener(_onWatchlistChanged);
+    super.dispose();
+  }
+
+  void _onWatchlistChanged() {
+    if (mounted) setState(() {});
+  }
+
+  /// Saves or removes this anime. Signed-out users get a sign-in hint instead.
+  Future<void> _toggleWatchlist() async {
+    final service = _watchlist;
+    if (!service.isSignedIn) {
+      showMessage(context, watchlistSignInHint);
+      return;
+    }
+    try {
+      await service.toggle(widget.anime.id);
+    } on WatchlistException catch (error) {
+      if (mounted) showMessage(context, error.message);
+    }
+  }
+
+  Future<AnimeDetails> _load() => widget.repository.details(widget.anime.id);
+
+  void _retry() => setState(() => _future = _load());
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      appBar: AppBar(
+        backgroundColor: AppColors.background,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        title: Text(
+          widget.anime.title,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+        ),
+      ),
+      body: FutureBuilder<AnimeDetails>(
+        future: _future,
+        builder: (context, snapshot) {
+          if (snapshot.hasError) {
+            final error = snapshot.error;
+            final message = error is AnimeException
+                ? error.message
+                : 'Something went wrong while loading.';
+            return MessageView(message, onRetry: _retry);
+          }
+          final details = snapshot.data;
+          if (details == null) return const LoadingView();
+          return _DetailsBody(
+            details: details,
+            fallbackImage: widget.anime.imageUrl,
+            saved: _watchlist.isSaved(widget.anime.id),
+            pending: _watchlist.isPending(widget.anime.id),
+            onToggleWatchlist: _toggleWatchlist,
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _DetailsBody extends StatelessWidget {
+  const _DetailsBody({
+    required this.details,
+    required this.fallbackImage,
+    required this.saved,
+    required this.pending,
+    required this.onToggleWatchlist,
+  });
+
+  final AnimeDetails details;
+  final String? fallbackImage;
+  final bool saved;
+  final bool pending;
+  final VoidCallback onToggleWatchlist;
+
+  @override
+  Widget build(BuildContext context) {
+    final image = details.imageUrl ?? fallbackImage;
+    final synopsis = details.synopsis;
+    final background = details.background;
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.only(bottom: 32),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _Header(details: details, image: image),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const SizedBox(height: 16),
+                _Stats(details: details),
+                const SizedBox(height: 18),
+                _WatchlistButton(
+                  added: saved,
+                  pending: pending,
+                  onPressed: onToggleWatchlist,
+                ),
+                if (synopsis != null) ...[
+                  const _SectionTitle('Synopsis'),
+                  Text(synopsis, style: _bodyStyle),
+                ],
+                if (background != null) ...[
+                  const _SectionTitle('Background'),
+                  Text(background, style: _bodyStyle),
+                ],
+                _Chips(title: 'Genres', items: details.genres),
+                _Chips(title: 'Themes', items: details.themes),
+                _Chips(title: 'Studios', items: details.studios),
+                _InfoCard(details: details),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+const _bodyStyle = TextStyle(fontSize: 14, height: 1.5, color: AppColors.lavender);
+
+class _Header extends StatelessWidget {
+  const _Header({required this.details, required this.image});
+
+  final AnimeDetails details;
+  final String? image;
+
+  @override
+  Widget build(BuildContext context) {
+    final japanese = details.titleJapanese;
+    return Stack(
+      children: [
+        SizedBox(
+          height: 300,
+          width: double.infinity,
+          child: PosterImage(image, radius: 0),
+        ),
+        Positioned.fill(
+          child: DecoratedBox(
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Color(0x00080610), AppColors.background],
+                stops: [0.4, 1],
+              ),
+            ),
+          ),
+        ),
+        Positioned(
+          left: 20,
+          right: 20,
+          bottom: 12,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                details.title,
+                style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
+              ),
+              if (japanese != null) ...[
+                const SizedBox(height: 4),
+                Text(japanese, style: const TextStyle(fontSize: 14, color: AppColors.mutedText)),
+              ],
+              if (details.alternativeTitles.isNotEmpty) ...[
+                const SizedBox(height: 4),
+                Text(
+                  details.alternativeTitles.take(3).join(' · '),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 12, color: AppColors.mutedText),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Score, status, episodes and type shown as four small tiles.
+class _Stats extends StatelessWidget {
+  const _Stats({required this.details});
+
+  final AnimeDetails details;
+
+  @override
+  Widget build(BuildContext context) {
+    final score = details.score;
+    final episodes = details.episodes;
+    return Row(
+      children: [
+        _StatTile(
+          label: 'Score',
+          value: score == null ? '—' : '★ ${score.toStringAsFixed(1)}',
+        ),
+        _StatTile(label: 'Episodes', value: episodes == null ? '—' : '$episodes'),
+        _StatTile(label: 'Status', value: details.status ?? '—'),
+        _StatTile(label: 'Type', value: details.type ?? '—'),
+      ],
+    );
+  }
+}
+
+class _StatTile extends StatelessWidget {
+  const _StatTile({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: Container(
+        margin: const EdgeInsets.symmetric(horizontal: 3),
+        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+        decoration: BoxDecoration(
+          color: AppColors.card,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: AppColors.cardBorder),
+        ),
+        child: Column(
+          children: [
+            Text(
+              value,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 2),
+            Text(label, style: const TextStyle(fontSize: 11, color: AppColors.mutedText)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _WatchlistButton extends StatelessWidget {
+  const _WatchlistButton({
+    required this.added,
+    required this.pending,
+    required this.onPressed,
+  });
+
+  final bool added;
+
+  /// True while a save or remove is waiting for the server; taps are ignored.
+  final bool pending;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 50,
+      child: FilledButton(
+        onPressed: pending ? null : onPressed,
+        style: FilledButton.styleFrom(
+          backgroundColor: added ? AppColors.navPill : AppColors.purple,
+          foregroundColor: Colors.white,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        ),
+        child: Text(
+          added ? '✓ In Watchlist' : '+ Add to Watchlist',
+          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+        ),
+      ),
+    );
+  }
+}
+
+class _SectionTitle extends StatelessWidget {
+  const _SectionTitle(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 22, bottom: 8),
+      child: Text(
+        text,
+        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+      ),
+    );
+  }
+}
+
+/// A wrap of small labels. Shows nothing when the list is empty.
+class _Chips extends StatelessWidget {
+  const _Chips({required this.title, required this.items});
+
+  final String title;
+  final List<String> items;
+
+  @override
+  Widget build(BuildContext context) {
+    if (items.isEmpty) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _SectionTitle(title),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final item in items)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                decoration: BoxDecoration(
+                  color: AppColors.navPill,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  item,
+                  style: const TextStyle(fontSize: 12, color: AppColors.lavender),
+                ),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// Key facts in label/value rows. Rows with no value are left out.
+class _InfoCard extends StatelessWidget {
+  const _InfoCard({required this.details});
+
+  final AnimeDetails details;
+
+  @override
+  Widget build(BuildContext context) {
+    final rows = <(String, String?)>[
+      ('Aired', details.aired),
+      ('Broadcast', details.broadcast),
+      ('Season', _season(details)),
+      ('Duration', details.duration),
+      ('Source', details.source),
+      ('Age rating', details.ageRating),
+      ('Rank', details.rank == null ? null : '#${details.rank}'),
+      ('Popularity', details.popularity == null ? null : '#${details.popularity}'),
+      ('Members', details.members == null ? null : _formatCount(details.members!)),
+      ('Scored by', details.scoredBy == null ? null : _formatCount(details.scoredBy!)),
+    ].where((row) => row.$2 != null).toList();
+
+    if (rows.isEmpty) return const SizedBox.shrink();
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 22),
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: AppColors.card,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: AppColors.cardBorder),
+        ),
+        child: Column(
+          children: [
+            for (final (label, value) in rows)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SizedBox(
+                      width: 100,
+                      child: Text(
+                        label,
+                        style: const TextStyle(fontSize: 13, color: AppColors.mutedText),
+                      ),
+                    ),
+                    Expanded(
+                      child: Text(
+                        value!,
+                        style: const TextStyle(fontSize: 13, color: AppColors.text),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  static String? _season(AnimeDetails d) {
+    final name = d.season;
+    final parts = [
+      if (name != null && name.isNotEmpty) '${name[0].toUpperCase()}${name.substring(1)}',
+      if (d.year != null) '${d.year}',
+    ];
+    return parts.isEmpty ? null : parts.join(' ');
+  }
+
+  static String _formatCount(int n) {
+    if (n >= 1000000) return '${(n / 1000000).toStringAsFixed(1)}M';
+    if (n >= 1000) return '${(n / 1000).toStringAsFixed(1)}K';
+    return '$n';
+  }
+}

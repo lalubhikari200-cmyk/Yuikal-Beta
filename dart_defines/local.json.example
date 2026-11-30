@@ -1,0 +1,5 @@
+{
+  "_comment": "Copy this file to local.json and fill in real values. local.json is gitignored.",
+  "SUPABASE_URL": "",
+  "SUPABASE_KEY": ""
+}
