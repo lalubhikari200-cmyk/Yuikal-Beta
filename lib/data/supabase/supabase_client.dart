@@ -15,8 +15,9 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 SupabaseClient? get supabaseClient {
   try {
     return Supabase.instance.client;
-  } on StateError {
+  } catch (_) {
     // Supabase.initialize() was not called (tests, local dev without creds).
+    // The SDK reports this with an Error whose type depends on the build mode.
     return null;
   }
 }
