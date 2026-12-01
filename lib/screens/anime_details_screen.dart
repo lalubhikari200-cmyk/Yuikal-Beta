@@ -86,7 +86,11 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
 
   Future<AnimeDetails> _load() => widget.repository.details(widget.anime.id);
 
-  void _retry() => setState(() => _future = _load());
+  void _retry() {
+    setState(() {
+      _future = _load();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {

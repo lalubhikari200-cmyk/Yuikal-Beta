@@ -158,7 +158,7 @@ void main() {
 
       expect(details.title, 'Cowboy Bebop');
       expect(details.titleJapanese, isNull);
-      expect(details.alternativeTitles, ['Bebop']);
+      expect(details.alternativeTitles, isEmpty);
       expect(details.imageUrl, isNull);
       expect(details.synopsis, isNull);
       expect(details.episodes, isNull);
@@ -177,6 +177,7 @@ void main() {
             'synopsis': '   ',
             'background': '',
             'title_japanese': '  ',
+            'titles': null,
           }))).details(_id);
 
       expect(details.synopsis, isNull);
