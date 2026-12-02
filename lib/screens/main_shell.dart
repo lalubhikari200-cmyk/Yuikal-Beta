@@ -3,11 +3,11 @@ import 'package:material_ui/material_ui.dart';
 import '../auth/auth_service.dart';
 import '../data/anime_repository.dart';
 import '../data/supabase/watchlist_service.dart';
-import '../theme.dart';
 import '../widgets/bottom_nav.dart';
 import 'home_screen.dart';
 import 'profile_screen.dart';
 import 'search_screen.dart';
+import 'watchlist_screen.dart';
 
 /// Holds the fixed bottom bar and switches the screen above it.
 class MainShell extends StatefulWidget {
@@ -44,7 +44,11 @@ class _MainShellState extends State<MainShell> {
       repository: widget.repository,
       watchlist: widget.watchlist,
     ),
-    _ProtectedComingSoon('Watchlist', auth: widget.auth),
+    WatchlistScreen(
+      repository: widget.repository,
+      auth: widget.auth,
+      watchlist: widget.watchlist,
+    ),
     ProfileScreen(auth: widget.auth, watchlist: widget.watchlist),
   ];
 
@@ -104,28 +108,6 @@ class _MainShellState extends State<MainShell> {
           FocusManager.instance.primaryFocus?.unfocus();
           setState(() => _tab = index);
         },
-      ),
-    );
-  }
-}
-
-class _ProtectedComingSoon extends StatelessWidget {
-  const _ProtectedComingSoon(this.name, {this.auth});
-
-  final String name;
-  final AuthService? auth;
-
-  @override
-  Widget build(BuildContext context) {
-    final service = auth ?? authService;
-    final message = (service.isConfigured && !service.isSignedIn)
-        ? 'Please sign in to view your ${name.toLowerCase()}.'
-        : '$name screen is coming soon';
-
-    return Center(
-      child: Text(
-        message,
-        style: const TextStyle(color: AppColors.mutedText),
       ),
     );
   }
