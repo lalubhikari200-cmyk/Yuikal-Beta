@@ -231,7 +231,13 @@ class _WatchlistTile extends StatelessWidget {
                   child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.violet),
                 ),
                 SizedBox(width: 14),
-                Text('Loading…', style: TextStyle(color: AppColors.mutedText)),
+                Expanded(
+                  child: Text(
+                    'Loading…',
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: AppColors.mutedText),
+                  ),
+                ),
               ],
             ),
           );
