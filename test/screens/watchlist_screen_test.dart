@@ -22,18 +22,18 @@ import '../fakes.dart';
 /// which only reads [currentSession] — so a test that needs to get past
 /// [AuthGate] into [MainShell] passes a session here too.
 class _ConfiguredAuth extends AuthService {
-  _ConfiguredAuth({Session? session}) : _session = session;
+  _ConfiguredAuth({this.session});
 
-  final Session? _session;
+  final Session? session;
 
   @override
   bool get isConfigured => true;
 
   @override
-  Session? get currentSession => _session;
+  Session? get currentSession => session;
 
   @override
-  User? get currentUser => _session?.user;
+  User? get currentUser => session?.user;
 }
 
 Session _fakeSession() => Session(
