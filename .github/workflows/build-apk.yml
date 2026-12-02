@@ -4,6 +4,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      publish_release:
+        description: "Publish a GitHub Release with the built APK (always on for pushes to main)"
+        type: boolean
+        default: false
 
 permissions:
   contents: write # needed to publish the APK on the Releases page
@@ -25,6 +30,17 @@ jobs:
         run: |
           flutter create --platforms=android --org com.yuikal --project-name yuikal .
           sed -i 's/android:label="yuikal"/android:label="YUIKAL"/' android/app/src/main/AndroidManifest.xml
+      - name: Use the project's stable debug signing key
+        # Without this, Gradle's default debug signing config auto-generates
+        # a brand-new, ephemeral certificate on every runner, so each build
+        # is signed differently and devices with a previous preview
+        # installed are refused on update (signature mismatch). Placing our
+        # own fixed keystore where Gradle looks for the debug key by default
+        # makes every build share one certificate, with no build.gradle
+        # changes needed.
+        run: |
+          mkdir -p ~/.android
+          cp .github/ci/debug.keystore ~/.android/debug.keystore
       - run: flutter --version
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos
@@ -37,11 +53,21 @@ jobs:
           flutter build apk --debug \
             --dart-define=SUPABASE_URL=${{ secrets.SUPABASE_URL }} \
             --dart-define=SUPABASE_KEY=${{ secrets.SUPABASE_KEY }}
+      - name: Rename APK for upload
+        run: cp build/app/outputs/flutter-apk/app-debug.apk YUIKAL-preview.apk
+      # Always available for inspection, whether or not this run publishes a
+      # Release — lets a manual run be verified first (see "publish_release").
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: YUIKAL-preview-apk
+          path: YUIKAL-preview.apk
+          retention-days: 14
       - name: Publish APK
+        if: github.event_name == 'push' || inputs.publish_release == true
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp build/app/outputs/flutter-apk/app-debug.apk YUIKAL-preview.apk
           gh release create "preview-${{ github.run_number }}-${{ github.run_attempt }}" YUIKAL-preview.apk \
             --prerelease --target "${{ github.sha }}" \
             --title "YUIKAL preview ${{ github.run_number }}" \
