@@ -135,6 +135,10 @@ class WatchlistService extends ChangeNotifier {
 
   bool isSaved(AnimeId id) => _saved.contains(id);
 
+  /// Every saved anime for the signed-in user, in the order they were
+  /// loaded in (newest first, same order [WatchlistStore.fetch] returns).
+  List<AnimeId> get savedIds => List.unmodifiable(_saved);
+
   /// True while a save or remove for [id] is still waiting for the server.
   bool isPending(AnimeId id) => _pending.contains(id);
 
