@@ -7,7 +7,6 @@ import '../anime_exception.dart';
 import '../rate_limited_client.dart';
 
 /// Everything specific to https://api.tenrai.org/v1 lives in this file.
-///
 /// No API key. Public limits are 4 requests/second and 120/minute per IP;
 /// this stays below both.
 class TenraiDataSource implements AnimeDataSource, AnimeDetailsSource {
@@ -101,7 +100,7 @@ class TenraiDataSource implements AnimeDataSource, AnimeDetailsSource {
     return parsed;
   }
 
-  AnimeDetails? _parseDetails(Map json) {
+  AnimeDetails _parseDetails(Map json) {
     final id = json['mal_id'];
     final title = _text(json['title']) ?? _text(json['title_english']);
     if (id is! int || title == null || _isAdult(json)) return null;
@@ -135,6 +134,11 @@ class TenraiDataSource implements AnimeDataSource, AnimeDetailsSource {
     final score = json['score'];
     final aired = json['aired'];
     final broadcast = json['broadcast'];
+    final trailerJson = json['trailer'];
+
+    final parsedTrailer =
+        trailerJson is Map ? AnimeTrailer.fromMap(trailerJson) : null;
+
     return AnimeDetails(
       id: AnimeId(AnimeIdSource.myAnimeList, id),
       title: title,
@@ -161,6 +165,7 @@ class TenraiDataSource implements AnimeDataSource, AnimeDetailsSource {
       genres: _names(json['genres']),
       themes: _names(json['themes']),
       studios: _names(json['studios']),
+      trailer: parsedTrailer,
     );
   }
 
@@ -188,16 +193,11 @@ class TenraiDataSource implements AnimeDataSource, AnimeDetailsSource {
     return image;
   }
 
-  static List<String> _names(Object? value) => [
-        if (value is List)
-          for (final item in value)
-            if (item is Map) ?_text(item['name']),
-      ];
+  static List<String> _names(Object? value) =>
+      [if (value is List) for (final item in value) if (item is Map) ?_text(item['name'])];
 
-  static List<String> _strings(Object? value) => [
-        if (value is List)
-          for (final item in value) ?_text(item),
-      ];
+  static List<String> _strings(Object? value) =>
+      [if (value is List) for (final item in value) ?_text(item)];
 
   static int? _int(Object? value) => value is int ? value : null;
 

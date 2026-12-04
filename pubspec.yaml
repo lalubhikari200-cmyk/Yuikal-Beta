@@ -14,6 +14,8 @@ dependencies:
   material_ui: ^1.8.0
   # Official Dart HTTP client, for the Tenrai API.
   http: ^1.2.0
+  # URL launcher for opening YouTube trails and other URLs.
+  url_launcher: ^6.2.0
   # Supabase Flutter SDK — auth, database, realtime, storage.
   # Credentials are injected at build time via --dart-define, never hardcoded.
   supabase_flutter: ^2.13.0

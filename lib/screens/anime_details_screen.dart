@@ -92,6 +92,16 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
     });
   }
 
+  /// Opens the YouTube trailer video in the YouTube app, with browser fallback.
+  Future<void> _openTrailer(AnimeTrailer? trailer) async {
+    if (trailer == null || trailer.youtubeId == null) return;
+    final url = 'https://www.youtube.com/watch?v=${trailer.youtubeId}';
+    if (!await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication)) {
+      // Fallback: could not launch; silently ignore or show a brief hint.
+      return;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -125,6 +135,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
             saved: _watchlist.isSaved(widget.anime.id),
             pending: _watchlist.isPending(widget.anime.id),
             onToggleWatchlist: _toggleWatchlist,
+            onTrailer: _openTrailer,
           );
         },
       ),
@@ -139,6 +150,7 @@ class _DetailsBody extends StatelessWidget {
     required this.saved,
     required this.pending,
     required this.onToggleWatchlist,
+    required this.onTrailer,
   });
 
   final AnimeDetails details;
@@ -146,6 +158,7 @@ class _DetailsBody extends StatelessWidget {
   final bool saved;
   final bool pending;
   final VoidCallback onToggleWatchlist;
+  final Future<void> Function(AnimeTrailer?) onTrailer;
 
   @override
   Widget build(BuildContext context) {
@@ -183,6 +196,7 @@ class _DetailsBody extends StatelessWidget {
                 _Chips(title: 'Genres', items: details.genres),
                 _Chips(title: 'Themes', items: details.themes),
                 _Chips(title: 'Studios', items: details.studios),
+                _TrailerSection(trailer: details.trailer, onOpen: onTrailer),
                 _InfoCard(details: details),
               ],
             ),
@@ -396,6 +410,67 @@ class _Chips extends StatelessWidget {
           ],
         ),
       ],
+    );
+  }
+}
+
+/// A trailer section shown when the Tenrai API provides YouTube trailer info.
+/// Shows a clean empty state when no trailer is available.
+class _TrailerSection extends StatelessWidget {
+  const _TrailerSection({
+    required this.trailer,
+    required this.onOpen,
+  });
+
+  final AnimeTrailer? trailer;
+  final Future<void> Function(AnimeTrailer?) onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    if (trailer == null || trailer.youtubeId == null) {
+      return const SizedBox.shrink();
+    }
+
+    final url = 'https://www.youtube.com/watch?v=${trailer.youtubeId}';
+    final title = trailer.title ?? 'Trailer';
+    final views = trailer.views != null ? '(${trailer.views} views)' : '';
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 22, bottom: 8),
+      child: InkWell(
+        onTap: () async => await onOpen(trailer),
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          decoration: BoxDecoration(
+            color: AppColors.navPill,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(
+                Icons.play_arrow,
+                color: Colors.white,
+                size: 20,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  '$title $views',
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.white,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
