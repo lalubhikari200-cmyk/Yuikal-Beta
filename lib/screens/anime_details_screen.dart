@@ -9,6 +9,7 @@ import '../theme.dart';
 import '../widgets/poster_image.dart';
 import '../widgets/show_message.dart';
 import '../widgets/status_views.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 /// Opens the details page for [anime]. Used by Home and Search.
 void openAnimeDetails(
@@ -431,7 +432,7 @@ class _TrailerSection extends StatelessWidget {
       return const SizedBox.shrink();
     }
 
-    final url = 'https://www.youtube.com/watch?v=${trailer.youtubeId}';
+    final youtubeId = trailer.youtubeId!;
     final title = trailer.title ?? 'Trailer';
     final views = trailer.views != null ? '(${trailer.views} views)' : '';
 
