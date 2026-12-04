@@ -1,0 +1,71 @@
+name: Diagnostic - manifest INTERNET permission check
+
+# Throwaway, read-only diagnostic. Triggers only on a pull_request targeting
+# main from this one diagnostic branch (so main is never touched - same
+# technique as the other diagnostic workflows in this investigation). No
+# build, no signing, no artifact beyond log output: just regenerates the
+# Android project the same way the real workflows do, and inspects the
+# source manifest overlays plus the merged manifests Gradle actually
+# produces for the debug and release variants.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/diag-manifest-check.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      - name: Create Android platform files
+        run: |
+          flutter create --platforms=android --org com.yuikal --project-name yuikal .
+          sed -i 's/android:label="yuikal"/android:label="YUIKAL"/' android/app/src/main/AndroidManifest.xml
+
+      - name: Show every AndroidManifest.xml source overlay Flutter generated
+        run: |
+          for f in $(find android/app/src -name AndroidManifest.xml | sort); do
+            echo "=================================================="
+            echo "== $f =="
+            echo "=================================================="
+            cat "$f"
+            echo
+          done
+
+      - name: Use the project's stable debug signing key
+        run: |
+          mkdir -p ~/.android
+          cp .github/ci/debug.keystore ~/.android/debug.keystore
+      - run: flutter pub get
+
+      - name: Compile the DEBUG merged manifest and show it
+        run: |
+          ./android/gradlew -p android :app:processDebugMainManifest --console=plain || true
+          f=$(find android/app/build -path "*process*ebug*anifest*" -name "AndroidManifest.xml" | head -1)
+          echo "Debug merged manifest file: $f"
+          [ -n "$f" ] && cat "$f" || echo "(not found at expected path, see gradle output above)"
+
+      - name: Compile the RELEASE merged manifest and show it
+        run: |
+          ./android/gradlew -p android :app:processReleaseMainManifest --console=plain || true
+          f=$(find android/app/build -path "*process*elease*anifest*" -name "AndroidManifest.xml" | head -1)
+          echo "Release merged manifest file: $f"
+          [ -n "$f" ] && cat "$f" || echo "(not found at expected path, see gradle output above)"
+
+      - name: Grep INTERNET permission across both merged manifests
+        run: |
+          echo "=== grep -r INTERNET android/app/build (merged manifests + merger reports) ==="
+          grep -rn "INTERNET" android/app/build --include="*.xml" --include="*.txt" || echo "(no match anywhere under android/app/build)"
