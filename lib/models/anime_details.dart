@@ -31,6 +31,7 @@ class AnimeDetails {
     this.genres = const [],
     this.themes = const [],
     this.studios = const [],
+    this.trailer, // NEW: YouTube trailer info from Tenrai API
   });
 
   final AnimeId id;
@@ -79,7 +80,112 @@ class AnimeDetails {
 
   /// For example "Saturdays at 01:00 (JST)".
   final String? broadcast;
+
   final List<String> genres;
   final List<String> themes;
   final List<String> studios;
+
+  /// YouTube trailer information from the Tenrai API.
+  /// Can contain a youtubeId, url, embedUrl, title, views, etc.
+  final AnimeTrailer? trailer;
+}
+
+/// YouTube trailer information returned by the Tenrai API.
+class AnimeTrailer {
+  const AnimeTrailer({
+    this.youtubeId,
+    this.url,
+    this.embedUrl,
+    this.title,
+    this.views,
+    this.likes,
+    this.dislikes,
+    this.commentCount,
+    this.publishedAt,
+    this.duration,
+    this.privacyStatus,
+    this.regionRestriction,
+    this.embeddable,
+  });
+
+  /// YouTube video ID (11 characters).
+  final String? youtubeId;
+
+  /// Full YouTube URL.
+  final String? url;
+
+  /// Embed URL for iframe embedding.
+  final String? embedUrl;
+
+  /// Video title.
+  final String? title;
+
+  /// Number of views.
+  final int? views;
+
+  /// Number of likes.
+  final int? likes;
+
+  /// Number of dislikes.
+  final int? dislikes;
+
+  /// Number of comments.
+  final int? commentCount;
+
+  /// When the video was published on YouTube.
+  final DateTime? publishedAt;
+
+  /// Video duration (e.g. "PT4M13S").
+  final String? duration;
+
+  /// e.g. "public", "unlisted", "private".
+  final String? privacyStatus;
+
+  /// Countries where YouTube allows or blocks the video.
+  final RegionRestriction? regionRestriction;
+
+  /// Whether the video can be embedded.
+  final bool? embeddable;
+
+  /// Create an [AnimeTrailer] from a Map (JSON) returned by the Tenrai API.
+  factory AnimeTrailer.fromMap(Map<String, dynamic> map) {
+    return AnimeTrailer(
+      youtubeId: map['youtube_id'] as String?,
+      url: map['url'] as String?,
+      embedUrl: map['embed_url'] as String?,
+      title: map['title'] as String?,
+      views: _int(map['views']),
+      likes: _int(map['likes']),
+      dislikes: _int(map['dislikes']),
+      commentCount: _int(map['comment_count']),
+      publishedAt: map['published_at'] != null
+          ? DateTime.parse(map['published_at'] as String)
+          : null,
+      duration: map['duration'] as String?,
+      privacyStatus: map['privacy_status'] as String?,
+      regionRestriction: map['region_restriction'] != null
+          ? RegionRestriction(
+              allowed: (map['region_restriction'] as Map<String, dynamic>)['allowed'] as List<String>?,
+              blocked: (map['region_restriction'] as Map<String, dynamic>)['blocked'] as List<String>?,
+            )
+          : null,
+      embeddable: map['embeddable'] as bool?,
+    );
+  }
+
+  static int? _int(dynamic value) => value is int ? value : null;
+}
+
+/// Region restriction for YouTube videos.
+class RegionRestriction {
+  const RegionRestriction({
+    this.allowed,
+    this.blocked,
+  });
+
+  /// Two-letter country codes where the video is allowed.
+  final List<String>? allowed;
+
+  /// Two-letter country codes where the video is blocked.
+  final List<String>? blocked;
 }
