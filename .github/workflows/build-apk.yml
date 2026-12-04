@@ -55,13 +55,19 @@ jobs:
       - run: flutter test
       # Pass credentials from GitHub repository secrets (Settings → Secrets).
       # If the secrets are not set the APK builds fine; Supabase is simply inactive.
+      # Built in release mode so the shipped APK has R8/resource shrinking
+      # and matches what a Play Store build would use. Signing identity is
+      # unchanged: the project's build.gradle has no release signingConfig,
+      # so Gradle's default is used, which falls back to the debug config -
+      # i.e. the same stable keystore installed above. Nothing in
+      # build.gradle or the signing setup was touched for this.
       - name: Build APK
         run: |
-          flutter build apk --debug \
+          flutter build apk --release \
             --dart-define=SUPABASE_URL=${{ secrets.SUPABASE_URL }} \
             --dart-define=SUPABASE_KEY=${{ secrets.SUPABASE_KEY }}
       - name: Rename APK for upload
-        run: cp build/app/outputs/flutter-apk/app-debug.apk YUIKAL-preview.apk
+        run: cp build/app/outputs/flutter-apk/app-release.apk YUIKAL-preview.apk
       # Always available for inspection, whether or not this run publishes a
       # Release — lets a manual run be verified first (see "publish_release").
       - name: Upload build artifact
