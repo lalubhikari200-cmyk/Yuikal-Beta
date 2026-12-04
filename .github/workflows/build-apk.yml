@@ -30,6 +30,13 @@ jobs:
         run: |
           flutter create --platforms=android --org com.yuikal --project-name yuikal .
           sed -i 's/android:label="yuikal"/android:label="YUIKAL"/' android/app/src/main/AndroidManifest.xml
+          # Flutter's template only grants INTERNET to the debug/profile
+          # variants (for the VM service/hot-reload connection); the shared
+          # main manifest - the one every variant, including release, uses -
+          # has no uses-permission at all by default. Without this, a
+          # release build has no network access and Supabase calls fail
+          # with "Failed host lookup" even though the APK installs fine.
+          sed -i 's#<application#<uses-permission android:name="android.permission.INTERNET"/>\n    <application#' android/app/src/main/AndroidManifest.xml
       - name: Use the project's stable debug signing key
         # Without this, Gradle's default debug signing config auto-generates
         # a brand-new, ephemeral certificate on every runner, so each build
