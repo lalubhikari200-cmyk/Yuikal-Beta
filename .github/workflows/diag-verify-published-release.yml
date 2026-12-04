@@ -1,0 +1,36 @@
+name: "Diagnostic - verify published release asset (temporary)"
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - name: Download the exact published release asset
+        run: |
+          curl -fL -o YUIKAL-preview.apk \
+            https://github.com/lalubhikari200-cmyk/Yuikal-Beta/releases/download/preview-12-1/YUIKAL-preview.apk
+          sha256sum YUIKAL-preview.apk
+          unzip -tq YUIKAL-preview.apk && echo "ZIP_OK=true"
+      - name: Locate build-tools
+        id: bt
+        run: |
+          BT_DIR=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)
+          echo "dir=$BT_DIR" >> "$GITHUB_OUTPUT"
+      - name: apksigner verify
+        run: |
+          "${{ steps.bt.outputs.dir }}apksigner" verify --verbose --print-certs YUIKAL-preview.apk
+          echo "EXIT_CODE=$?"
+      - name: zipalign check
+        run: |
+          "${{ steps.bt.outputs.dir }}zipalign" -c -v 4 YUIKAL-preview.apk
+          echo "EXIT_CODE=$?"
+      - name: aapt dump badging
+        run: |
+          "${{ steps.bt.outputs.dir }}aapt" dump badging YUIKAL-preview.apk
