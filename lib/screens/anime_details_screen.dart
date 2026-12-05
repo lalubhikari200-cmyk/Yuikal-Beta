@@ -428,17 +428,14 @@ class _TrailerSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (trailer == null || trailer.youtubeId == null) {
+    final t = trailer;
+    if (t == null || t.youtubeId == null) {
       return const SizedBox.shrink();
     }
 
-  final youtubeId = trailer.youtubeId;
-  final title = trailer.title ?? 'Trailer';
-  final views = trailer.views != null ? '(${trailer.views} views)' : '';
-
-  if (youtubeId == null) {
-    return const SizedBox.shrink();
-  }
+  final youtubeId = t.youtubeId;
+  final title = t.title ?? 'Trailer';
+  final views = t.views != null ? '(${t.views} views)' : '';
 
   return Padding(
     padding: const EdgeInsets.only(top: 22, bottom: 8),
