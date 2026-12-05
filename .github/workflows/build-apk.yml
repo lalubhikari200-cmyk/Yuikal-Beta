@@ -50,17 +50,57 @@ jobs:
           cp .github/ci/debug.keystore ~/.android/debug.keystore
       - run: flutter --version
       - run: flutter pub get
+      # Patch the release build type to explicitly use the debug signing config.
+      # This ensures every release APK is signed with the same stable certificate,
+      # preventing "App not installed as package appears to be invalid" errors
+      # on Android 16 and other versions where Gradle's default debug fallback
+      # may generate an ephemeral certificate.
+      - name: Patch release build type signing config
+        run: |
+          ANDROID_BUILD_GRADLE=$(find android -name 'build.gradle*' -type f | head -1)
+          if [ -z "$ANDROID_BUILD_GRADLE" ]; then
+            echo "Could not find build.gradle, patch skipped"
+          else
+            python3 - "$ANDROID_BUILD_GRADLE" <<'PYEOF'
+import sys
+path = sys.argv[1]
+src = open(path).read()
+already = (
+    'signingConfig = signingConfigs.getByName("debug")' in src
+    or "signingConfig signingConfigs.debug" in src
+)
+if already:
+    print("Release buildType already points at the debug signingConfig by default - no patch needed")
+else:
+    is_kts = path.endswith(".kts")
+    marker = 'getByName("release")' if is_kts else "release {"
+    idx = src.find(marker)
+    if idx == -1:
+        raise SystemExit(f"could not find a release buildType block in {path} to patch")
+    insert_at = src.find("{", idx) + 1
+    snippet = (
+        '\n            signingConfig = signingConfigs.getByName("debug")\n'
+        if is_kts else
+        '\n            signingConfig signingConfigs.debug\n'
+    )
+    src = src[:insert_at] + snippet + src[insert_at:]
+    open(path, "w").write(src)
+    print("Patched the release buildType to use the debug signingConfig")
+PYEOF
+          fi
       - run: flutter analyze --no-fatal-infos
       # Tests use FakeSource and do not need Supabase credentials.
       - run: flutter test
       # Pass credentials from GitHub repository secrets (Settings → Secrets).
       # If the secrets are not set the APK builds fine; Supabase is simply inactive.
       # Built in release mode so the shipped APK has R8/resource shrinking
-      # and matches what a Play Store build would use. Signing identity is
-      # unchanged: the project's build.gradle has no release signingConfig,
-      # so Gradle's default is used, which falls back to the debug config -
-      # i.e. the same stable keystore installed above. Nothing in
-      # build.gradle or the signing setup was touched for this.
+      # and matches what a Play Store build would use.
+      # Explicitly configure the release build type to use the stable debug
+      # signing config so that every release APK shares the same certificate.
+      # Without this, Gradle's default debug signing fallback may generate a
+      # new ephemeral certificate on some Android versions, causing installation
+      # failures ("App not installed as package appears to be invalid") on
+      # fresh installs or updates.
       - name: Build APK
         run: |
           flutter build apk --release \
