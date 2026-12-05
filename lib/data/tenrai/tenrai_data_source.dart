@@ -90,8 +90,8 @@ class TenraiDataSource implements AnimeDataSource, AnimeDetailsSource {
     final uri = Uri.https('api.tenrai.org', '/v1/anime/${id.value}');
     final body = await _http.getJson(uri);
     final rawData = body is Map ? body['data'] : null;
-    final data = rawData is Map ? Map<String, dynamic>.from(rawData) : null;
-    final parsed = data is Map ? _parseDetails(data) : null;
+    final data = rawData is Map<String, dynamic> ? Map<String, dynamic>.from(rawData) : null;
+    final parsed = data is Map<String, dynamic> ? _parseDetails(data) : null;
     if (parsed == null) {
       throw const AnimeException(
         AnimeErrorKind.badData,
@@ -137,8 +137,9 @@ class TenraiDataSource implements AnimeDataSource, AnimeDetailsSource {
     final broadcast = json['broadcast'];
     final trailerJson = json['trailer'];
 
-    final parsedTrailer =
-        trailerJson is Map ? AnimeTrailer.fromMap(Map<String, dynamic>.from(trailerJson)) : null;
+    final parsedTrailer = trailerJson is Map<String, dynamic>
+        ? AnimeTrailer.fromMap(Map<String, dynamic>.from(trailerJson))
+        : null;
 
     return AnimeDetails(
       id: AnimeId(AnimeIdSource.myAnimeList, id),
