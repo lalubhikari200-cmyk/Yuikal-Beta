@@ -433,14 +433,13 @@ class _TrailerSection extends StatelessWidget {
       return const SizedBox.shrink();
     }
 
-  final youtubeId = t.youtubeId;
   final title = t.title ?? 'Trailer';
   final views = t.views != null ? '(${t.views} views)' : '';
 
   return Padding(
     padding: const EdgeInsets.only(top: 22, bottom: 8),
     child: InkWell(
-      onTap: () async => await onOpen(trailer),
+      onTap: () async => await onOpen(t),
       borderRadius: BorderRadius.circular(12),
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 12),
