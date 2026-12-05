@@ -432,47 +432,51 @@ class _TrailerSection extends StatelessWidget {
       return const SizedBox.shrink();
     }
 
-    final youtubeId = trailer.youtubeId!;
-    final title = trailer.title ?? 'Trailer';
-    final views = trailer.views != null ? '(${trailer.views} views)' : '';
+  final youtubeId = trailer.youtubeId;
+  final title = trailer.title ?? 'Trailer';
+  final views = trailer.views != null ? '(${trailer.views} views)' : '';
 
-    return Padding(
-      padding: const EdgeInsets.only(top: 22, bottom: 8),
-      child: InkWell(
-        onTap: () async => await onOpen(trailer),
-        borderRadius: BorderRadius.circular(12),
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          decoration: BoxDecoration(
-            color: AppColors.navPill,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Icon(
-                Icons.play_arrow,
-                color: Colors.white,
-                size: 20,
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  '$title $views',
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.white,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+  if (youtubeId == null) {
+    return const SizedBox.shrink();
+  }
+
+  return Padding(
+    padding: const EdgeInsets.only(top: 22, bottom: 8),
+    child: InkWell(
+      onTap: () async => await onOpen(trailer),
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        decoration: BoxDecoration(
+          color: AppColors.navPill,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(
+              Icons.play_arrow,
+              color: Colors.white,
+              size: 20,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                '$title $views',
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: Colors.white,
                 ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
-    );
+    ),
+  );
   }
 }
 
