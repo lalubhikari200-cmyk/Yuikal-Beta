@@ -55,6 +55,19 @@ jobs:
       # preventing "App not installed as package appears to be invalid" errors
       # on Android 16 and other versions where Gradle's default debug fallback
       # may generate an ephemeral certificate.
+      - name: Detect Android build Gradle file
+        run: |
+          ANDROID_BUILD_GRADLE=""
+          if [ -f android/app/build.gradle.kts ]; then
+            ANDROID_BUILD_GRADLE="android/app/build.gradle.kts"
+          elif [ -f android/app/build.gradle ]; then
+            ANDROID_BUILD_GRADLE="android/app/build.gradle"
+          else
+            echo "Could not find build.gradle or build.gradle.kts"
+            exit 1
+          fi
+          echo "ANDROID_BUILD_GRADLE=$ANDROID_BUILD_GRADLE" >> $GITHUB_ENV
+        shell: bash
       - name: Patch release build type signing config
         run: python3 .github/ci/patch-signing.py $ANDROID_BUILD_GRADLE
       - run: flutter analyze --no-fatal-infos

@@ -12,7 +12,7 @@ src = open(path).read()
 is_kts = path.endswith(".kts")
 
 # Find the release build type block.
-# Handle both Groovy DSL ("release {") and Kotlin DSL ("getByName(\"release\") {").
+# Handle both Groovy DSL ("release {") and Kotlin DSL ("getByName("release") {").
 marker = 'getByName("release")' if is_kts else "release {"
 marker_idx = src.find(marker)
 if marker_idx == -1:
@@ -48,9 +48,9 @@ if already_in_release:
     print("Release buildType already points at the debug signingConfig - no patch needed")
 else:
     if is_kts:
-        snippet = "\\n            signingConfig = signingConfigs.getByName(\\"debug\\")"
+        snippet = chr(10) + '            signingConfig = signingConfigs.getByName("debug")'
     else:
-        snippet = "\\n            signingConfig signingConfigs.debug"
+        snippet = chr(10) + '            signingConfig signingConfigs.debug'
     # Insert the snippet right after the opening brace of the release block.
     src = src[:open_brace_idx + 1] + snippet + src[open_brace_idx + 1:]
     open(path, "w").write(src)
