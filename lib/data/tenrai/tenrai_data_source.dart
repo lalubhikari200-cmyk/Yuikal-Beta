@@ -138,7 +138,7 @@ class TenraiDataSource implements AnimeDataSource, AnimeDetailsSource {
     final trailerJson = json['trailer'];
 
     final parsedTrailer =
-        trailerJson is Map ? AnimeTrailer.fromMap(trailerJson) : null;
+        trailerJson is Map ? AnimeTrailer.fromMap(Map<String, dynamic>.from(trailerJson)) : null;
 
     return AnimeDetails(
       id: AnimeId(AnimeIdSource.myAnimeList, id),
