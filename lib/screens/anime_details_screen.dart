@@ -789,7 +789,7 @@ class _StreamingCard extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-              link.name,
+              link.name ?? '',
               style: const TextStyle(
                 fontSize: 12,
                 color: AppColors.lavender,

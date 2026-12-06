@@ -44,15 +44,23 @@ class FakeSource implements AnimeDataSource {
 
 /// A source that also supports details. Returns `"Show <id>"` unless overridden.
 class DetailsFake extends FakeSource implements AnimeDetailsSource {
-  DetailsFake(super.answer, {this.onDetails});
+  DetailsFake(super.answer, {this.onDetails, this.onStreaming});
 
   final Future<AnimeDetails> Function(AnimeId id)? onDetails;
+  final Future<List<ExternalLink>> Function(AnimeId id)? onStreaming;
 
   @override
   Future<AnimeDetails> details(AnimeId id) async {
     final override = onDetails;
     if (override != null) return override(id);
     return AnimeDetails(id: id, title: 'Show ${id.value}');
+  }
+
+  @override
+  Future<List<ExternalLink>> streaming(AnimeId id) async {
+    final override = onStreaming;
+    if (override != null) return override(id);
+    return <ExternalLink>[];
   }
 }
 

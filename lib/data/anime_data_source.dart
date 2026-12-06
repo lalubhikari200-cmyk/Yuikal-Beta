@@ -26,6 +26,10 @@ abstract interface class AnimeDataSource {
 abstract interface class AnimeDetailsSource {
   /// Throws `AnimeException` if the anime is not found or not allowed.
   Future<AnimeDetails> details(AnimeId id);
+
+  /// Returns streaming provider links from the data source.
+  /// Implementations may return an empty list if streaming data is not available.
+  Future<List<ExternalLink>> streaming(AnimeId id);
 }
 
 /// Optional extra for sources that can list anime movies.
