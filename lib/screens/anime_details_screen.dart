@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/anime_exception.dart';
 import '../data/anime_repository.dart';
 import '../data/supabase/episode_progress_service.dart';
+import '../data/supabase/supabase_client.dart';
 import '../data/supabase/watchlist_service.dart';
 import '../models/anime.dart';
 import '../models/anime_details.dart';
@@ -116,7 +117,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
       _progress = widget.episodeProgress!;
       return _progress!;
     }
-    final userId = () => supabaseClient?.auth.currentUser?.id;
+    final String? Function() userId = () => supabaseClient?.auth.currentUser?.id;
     _progress = EpisodeProgressService(
       store: SupabaseEpisodeProgressStore(),
       userId: userId,

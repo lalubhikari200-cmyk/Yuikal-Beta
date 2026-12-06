@@ -14,6 +14,16 @@ class EpisodeProgressException implements Exception {
 
   final String message;
 
+  /// Creates a [EpisodeProgressException] suitable for user-facing messages.
+  /// Returns the error as-is if it is already an [EpisodeProgressException],
+  /// otherwise returns a generic connection error.
+  static EpisodeProgressException friendly(Object error) {
+    if (error is EpisodeProgressException) return error;
+    return const EpisodeProgressException(
+      'Could not update episode progress. Check your connection and try again.',
+    );
+  }
+
   @override
   String toString() => 'EpisodeProgressException: $message';
 }
