@@ -32,9 +32,9 @@ jobs:
       id: analyze
       run: |
         flutter analyze --no-fatal-infos 2>&1 | tee analyze.log
-        # Extract error/warning counts
-        ERRORS=$(grep -c "error:" analyze.log 2>/dev/null || echo 0)
-        WARNINGS=$(grep -c "warning:" analyze.log 2>/dev/null || echo 0)
+        # Count errors (lines starting with "error:") and warnings
+        ERRORS=$(grep -c "^error:" analyze.log 2>/dev/null || echo 0)
+        WARNINGS=$(grep -c "^warning:" analyze.log 2>/dev/null || echo 0)
         echo "error_count=$ERRORS" >> $GITHUB_OUTPUT
         echo "warning_count=$WARNINGS" >> $GITHUB_OUTPUT
 
@@ -42,75 +42,82 @@ jobs:
       id: test
       run: |
         flutter test --reporter expanded 2>&1 | tee test.log
+        # Count passed and failed tests using the expanded reporter markers
         PASSED=$(grep -c "∎" test.log 2>/dev/null || echo 0)
         FAILED=$(grep -c "Failed" test.log 2>/dev/null || echo 0)
         echo "pass_count=$PASSED" >> $GITHUB_OUTPUT
         echo "fail_count=$FAILED" >> $GITHUB_OUTPUT
 
-    - name: Detect Issues and Generate Report
+    - name: Generate Health Report
       id: report
       run: |
-        cat > health_report.md << 'EOF'
+        # Read analyzer errors from the log file
+        ANALYZER_ERRORS="${{ steps.analyze.outputs.error_count || 0 }}"
+        ANALYZER_WARNINGS="${{ steps.analyze.outputs.warning_count || 0 }}"
+        TEST_PASSED="${{ steps.test.outputs.pass_count || 0 }}"
+        TEST_FAILED="${{ steps.test.outputs.fail_count || 0 }}"
+        ANALYZER_OUTCOME="${{ steps.analyze.outcome }}"
+        TEST_OUTCOME="${{ steps.test.outcome }}"
+
+        # Determine overall status
+        OVERALL="✅ PASS"
+        if [ "$ANALYZER_ERRORS" -gt 0 ] || [ "$TEST_FAILED" -gt 0 ]; then
+          OVERALL="❌ FAIL"
+        fi
+
+        # Count total changed files in the push
+        CHANGED_FILES=$(git diff --name-only HEAD | wc -l | tr -d ' ')
+        FIRST_FIVE=$(git diff --name-only HEAD | head -5 | paste -sd ', ' -)
+
+        cat > health_report.md << REPORT_EOF
         # YUIKAL Code Health Report
-        
-        ## Overall Status: ${{ steps.analyze.outcome == 'success' && steps.test.outcome == 'success' && '✅ PASS' or '❌ FAIL' }}
-        
+
+        ## Overall Status: $OVERALL
+
         ### Analyzer
-        - Errors: ${{ steps.analyze.outputs.error_count || 0 }}
-        - Warnings: ${{ steps.analyze.outputs.warning_count || 0 }}
-        - Outcome: ${{ steps.analyze.outcome }}
-        
+        - Errors: $ANALYZER_ERRORS
+        - Warnings: $ANALYZER_WARNINGS
+        - Outcome: $ANALYZER_OUTCOME
+
         ### Tests
-        - Passed: ${{ steps.test.outputs.pass_count || 0 }}
-        - Failed: ${{ steps.test.outputs.fail_count || 0 }}
-        - Outcome: ${{ steps.test.outcome }}
-        
-        ### Changed Files (last commit)
-        - Modified: $(git diff --name-only HEAD | head -5 | tr '\n' ', ' | sed 's/,$//')
-        - Total: $(git diff --name-only HEAD | wc -l) file(s)
-        
+        - Passed: $TEST_PASSED
+        - Failed: $TEST_FAILED
+        - Outcome: $TEST_OUTCOME
+
+        ### Changed Files (last commit/PR)
+        - Total: $CHANGED_FILES file(s)
+        - Examples: $FIRST_FIVE
+
         ### Key Files to Review
         - lib/models/anime_details.dart — AnimeTrailer.fromMap() changes
         - test/data/anime_details_test.dart — Trailer regression tests
-        
+
         ### Detected Issues
         - Review analyzer output in `analyze.log` for file:line references
         - Review test output in `test.log` for failing test names
-        
+
         ### Root-Cause Guidance
         - Check `lib/models/anime_details.dart` for unsafe type casts (`as String?`)
         - Check `test/data/anime_details_test.dart` for test compatibility
         - Ensure null-safety is preserved
         - Verify trailer widget tests exercise all code paths
-        
+
         ### Suggested Fixes
         - Fix unsafe type casts with `is String ? ... : null` patterns
         - Ensure all optional trailer fields handle malformed JSON gracefully
         - Run `flutter analyze` locally for detailed error locations
-        - Run `flutter test` to verify all 23 tests pass
-        
+        - Run `flutter test` to verify all tests pass
+
         ### Relevant Links
         - Workflow: [GitHub Actions](https://github.com/lalubhikari200-cmyk/Yuikal-Beta/actions/runs/${{ github.run_id }})
         - Commit: [${{ github.sha }}](${{ github.server_url }}/${{ github.repository }}/commits/${{ github.sha }})
         - PR: [#${{ github.event pull_request.number }}](${{ github.event.pull_request.html_url }})
-        
-        EOF
-        echo "report=$(/cat health_report.md | base64 -w0)" >> $GITHUB_OUTPUT
 
-    - name: Post Report as PR Comment (if applicable)
-      if: github.event_name == 'pull_request'
-      env:
-        GITHUB_TOKEN: ${{ github.token }}
-      run: |
-        if command -v gh >/dev/null 2>&1; then
-          REPORT_B64="${{ steps.report.outputs.report }}"
-          if [ -n "$REPORT_B64" ]; then
-            REPORT_DECODED=$(echo "$REPORT_B64" | base64 --decode 2>/dev/null || echo "")
-            gh pr comment ${{ github.event.pull_request.number }} --body "$REPORT_DECODED" 2>/dev/null || echo "Could not post comment"
-          fi
-        else
-          echo "gh CLI not available, skipping PR comment"
-        fi
+        REPORT_EOF
+
+        # Base64 encode the report for safe output
+        REPORT_B64=$(base64 -w0 health_report.md 2>/dev/null || echo "")
+        echo "report_b64=$REPORT_B64" >> $GITHUB_OUTPUT
 
     - name: Fail on Critical Issues
       if: always()
@@ -119,16 +126,16 @@ jobs:
         ERRORS=${{ steps.analyze.outputs.error_count || 0 }}
         # Fail if tests fail
         FAILS=${{ steps.test.outputs.fail_count || 0 }}
-        
+
         if [ "$ERRORS" -gt 0 ]; then
           echo "❌ Workflow failed: $ERRORS Flutter analyzer error(s) detected"
           exit 1
         fi
-        
+
         if [ "$FAILS" -gt 0 ]; then
           echo "❌ Workflow failed: $FAILS Flutter test failure(s) detected"
           exit 1
         fi
-        
+
         echo "✅ Workflow passed: no critical issues"
         exit 0
