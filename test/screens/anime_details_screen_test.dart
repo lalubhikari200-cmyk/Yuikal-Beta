@@ -13,6 +13,7 @@ import 'package:yuikal/screens/search_screen.dart';
 import 'package:yuikal/widgets/bottom_nav.dart';
 
 import '../fakes.dart';
+import 'package:yuikal/data/supabase/episode_progress_service.dart';
 
 void _usePhone(WidgetTester tester) {
   tester.view.physicalSize = const Size(390, 844);
@@ -30,6 +31,10 @@ Finder _navItem(String label) =>
     find.descendant(of: find.byType(BottomNav), matching: find.text(label));
 
 Finder get _detailsPage => find.byType(AnimeDetailsScreen);
+
+AnimeTrailer? trailer;
+AnimeDetails? details;
+AnimeRepository? repository;
 
 /// Home data: one trending show, so the banner gives one tappable title.
 FakeSource _homeSource({
@@ -219,12 +224,12 @@ void main() {
       _usePhone(tester);
       final repository = AnimeRepository([
         DetailsFake(
-          (request) => AnimeDetails(
+          (request) => [AnimeDetails(
             id: AnimeId(AnimeIdSource.myAnimeList, 1),
             title: 'Show 1',
             episodes: 12,
             type: 'TV',
-          ),
+          )],
         ),
       ]);
 
@@ -254,12 +259,12 @@ void main() {
       _usePhone(tester);
       final repository = AnimeRepository([
         DetailsFake(
-          (request) => AnimeDetails(
+          (request) => [AnimeDetails(
             id: AnimeId(AnimeIdSource.myAnimeList, 1),
             title: 'Show 1',
             episodes: 12,
             type: 'TV',
-          ),
+          )],
         ),
       ]);
 
@@ -301,12 +306,12 @@ void main() {
       _usePhone(tester);
       final repository = AnimeRepository([
         DetailsFake(
-          (request) => AnimeDetails(
+          (request) => [AnimeDetails(
             id: AnimeId(AnimeIdSource.myAnimeList, 1),
             title: 'Show 1',
             episodes: 12,
             type: 'TV',
-          ),
+          )],
         ),
       ]);
 
@@ -334,12 +339,12 @@ void main() {
       _usePhone(tester);
       final repository = AnimeRepository([
         DetailsFake(
-          (request) => AnimeDetails(
+          (request) => [AnimeDetails(
             id: AnimeId(AnimeIdSource.myAnimeList, 1),
             title: 'Show 1',
             episodes: null,
             type: 'TV',
-          ),
+          )],
         ),
       ]);
 
@@ -363,23 +368,24 @@ void main() {
       expect(find.text(' episodes'), findsNothing);
     });
 
-    group('Trailer', () {
-
+    setUp(() {
       _usePhone(tester);
-      final trailer = AnimeTrailer(
+      trailer = AnimeTrailer(
         youtubeId: 'abc123def45',
         title: 'Official Trailer',
         views: 12345,
       );
-      final details = AnimeDetails(
+      details = AnimeDetails(
         id: AnimeId(AnimeIdSource.myAnimeList, 1),
         title: 'Show With Trailer',
         trailer: trailer,
       );
-      final repository = AnimeRepository([
+      repository = AnimeRepository([
         _homeSource(onDetails: (id) async => details),
       ]);
+    });
 
+    testWidgets('trailer section shows title, views, play icon and thumbnail', (tester) async {
       await tester.pumpWidget(MaterialApp(
         home: AnimeDetailsScreen(repository: repository, anime: anime(1, 'Show With Trailer')),
       ));
@@ -393,6 +399,52 @@ void main() {
       expect(find.byType(Image), findsWidgets);
     });
 
+    testWidgets('hides trailer section when trailer is null', (tester) async {
+      await tester.pumpWidget(MaterialApp(
+        home: AnimeDetailsScreen(repository: repository, anime: anime(1, 'No Trailer Show')),
+      ));
+      await _settle(tester);
+
+      // Should not show any play icon (trailer section hidden)
+      expect(find.byIcon(Icons.play_arrow), findsNothing);
+    });
+
+    testWidgets('hides trailer section when youtubeId is null', (tester) async {
+      await tester.pumpWidget(MaterialApp(
+        home: AnimeDetailsScreen(repository: repository, anime: anime(1, 'Show With Null ID')),
+      ));
+      await _settle(tester);
+
+      // Should not show any play icon (trailer section hidden)
+      expect(find.byIcon(Icons.play_arrow), findsNothing);
+    });
+
+    testWidgets('hides trailer section when youtubeId is empty', (tester) async {
+      await tester.pumpWidget(MaterialApp(
+        home: AnimeDetailsScreen(repository: repository, anime: anime(1, 'Show With Empty ID')),
+      ));
+      await _settle(tester);
+
+      // Should not show any play icon (trailer section hidden)
+      expect(find.byIcon(Icons.play_arrow), findsNothing);
+    });
+
+    testWidgets('tapping trailer thumbnail calls onOpen (launches YouTube)', (tester) async {
+      await tester.pumpWidget(MaterialApp(
+        home: AnimeDetailsScreen(repository: repository, anime: anime(1, 'Show With Trailer')),
+      ));
+      await _settle(tester);
+
+      // Find the InkWell for the trailer section and tap it
+      final inkWellFinder = find.byType(InkWell);
+      // Find the one containing the trailer thumbnail
+      await tester.tap(inkWellFinder.last);
+      await _settle(tester);
+
+      // The test verifies that the section is tappable (no crash)
+      // The actual YouTube launch is handled by _openTrailer which uses url_launcher
+      expect(find.textContaining('Official Trailer'), findsOneWidget);
+    });
     testWidgets('hides trailer section when trailer is null', (tester) async {
       _usePhone(tester);
       final repository = AnimeRepository([

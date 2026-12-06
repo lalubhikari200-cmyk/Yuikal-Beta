@@ -295,11 +295,11 @@ class _EpisodeProgressState extends State<_EpisodeProgress> {
     }
     try {
       await p.toggleEpisode(episode, completed);
-    } catch (_) {
+    } catch (error) {
       if (mounted) {
         showMessage(
           context,
-          EpisodeProgressException.friendly(_).message,
+          EpisodeProgressException.friendly(error).message,
         );
       }
     }
