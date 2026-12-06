@@ -137,18 +137,85 @@ class _WatchlistScreenState extends State<WatchlistScreen> {
       );
     }
 
-    return ListView.separated(
-      padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-      itemCount: ids.length,
-      separatorBuilder: (context, index) => const SizedBox(height: 12),
-      itemBuilder: (context, index) {
-        final id = ids[index];
-        return _WatchlistTile(
-          key: ValueKey(id),
-          future: _detailsFor(id),
-          repository: widget.repository,
-          watchlist: watchlist,
-          onRetryDetails: () => _retryDetails(id),
+    // Pre-fetch all details so we can group entries into Anime and Movies.
+    final futures = ids.map((id) => _detailsFor(id)).toList();
+    return FutureBuilder<List<AnimeDetails?>> (
+      future: Future.wait(
+        futures.map((f) => f.then<AnimeDetails?>((d) => d).catchError((_) => null)),
+      ),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) {
+          return const LoadingView();
+        }
+
+        final results = snapshot.data ?? <AnimeDetails?>[];
+        final animeItems = <AnimeDetails>[];
+        final movieItems = <AnimeDetails>[];
+        final failedIds = <AnimeId>[];
+
+        for (var i = 0; i < ids.length; i++) {
+          final details = i < results.length ? results[i] : null;
+          if (details == null) {
+            failedIds.add(ids[i]);
+          } else if (details.type?.toLowerCase() == 'movie') {
+            movieItems.add(details);
+          } else {
+            // Unknown or missing type defaults to the Anime section so no
+            // entry is lost.
+            animeItems.add(details);
+          }
+        }
+
+        return ListView(
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+          children: [
+            const _SectionHeader('Anime'),
+            if (animeItems.isEmpty)
+              const _EmptySection('No anime in your watchlist.')
+            else
+              for (final details in animeItems)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: _WatchlistTile(
+                    key: ValueKey(details.id),
+                    details: details,
+                    repository: widget.repository,
+                    watchlist: watchlist,
+                    onRetryDetails: () => _retryDetails(details.id),
+                  ),
+                ),
+            const SizedBox(height: 12),
+            const _SectionHeader('Movies'),
+            if (movieItems.isEmpty)
+              const _EmptySection('No movies in your watchlist.')
+            else
+              for (final details in movieItems)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: _WatchlistTile(
+                    key: ValueKey(details.id),
+                    details: details,
+                    repository: widget.repository,
+                    watchlist: watchlist,
+                    onRetryDetails: () => _retryDetails(details.id),
+                  ),
+                ),
+            if (failedIds.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              for (final id in failedIds)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: _WatchlistTile(
+                    key: ValueKey(id),
+                    details: null,
+                    failed: true,
+                    repository: widget.repository,
+                    watchlist: watchlist,
+                    onRetryDetails: () => _retryDetails(id),
+                  ),
+                ),
+            ],
+          ],
         );
       },
     );
@@ -161,13 +228,15 @@ class _WatchlistScreenState extends State<WatchlistScreen> {
 class _WatchlistTile extends StatelessWidget {
   const _WatchlistTile({
     super.key,
-    required this.future,
+    required this.details,
+    this.failed = false,
     required this.repository,
     required this.watchlist,
     required this.onRetryDetails,
   });
 
-  final Future<AnimeDetails> future;
+  final AnimeDetails? details;
+  final bool failed;
   final AnimeRepository repository;
   final WatchlistService watchlist;
   final VoidCallback onRetryDetails;
@@ -198,99 +267,72 @@ class _WatchlistTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<AnimeDetails>(
-      future: future,
-      builder: (context, snapshot) {
-        if (snapshot.hasError) {
-          return _card(
-            Row(
-              children: [
-                const Expanded(
-                  child: Text(
-                    'This anime could not be loaded.',
-                    style: TextStyle(fontSize: 13, color: AppColors.mutedText),
-                  ),
-                ),
-                TextButton(
-                  onPressed: onRetryDetails,
-                  style: TextButton.styleFrom(foregroundColor: AppColors.link),
-                  child: const Text('Retry'),
-                ),
-              ],
+    if (failed || details == null) {
+      return _card(
+        Row(
+          children: [
+            const Expanded(
+              child: Text(
+                'This anime could not be loaded.',
+                style: TextStyle(fontSize: 13, color: AppColors.mutedText),
+              ),
             ),
-          );
-        }
+            TextButton(
+              onPressed: onRetryDetails,
+              style: TextButton.styleFrom(foregroundColor: AppColors.link),
+              child: const Text('Retry'),
+            ),
+          ],
+        ),
+      );
+    }
 
-        final details = snapshot.data;
-        if (details == null) {
-          return _card(
-            const Row(
-              children: [
-                SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.violet),
-                ),
-                SizedBox(width: 14),
-                Expanded(
-                  child: Text(
-                    'Loading…',
+    final d = details!;
+    final id = d.id;
+    final pending = watchlist.isPending(id);
+    final subtitle = [
+      d.score == null ? 'Not rated' : '★ ${d.score!.toStringAsFixed(1)}',
+      if (d.status != null) d.status!,
+      if (d.episodes != null) '${d.episodes} eps',
+    ].join(' · ');
+
+    return PressCard(
+      onTap: () => _open(context, d),
+      child: _card(
+        Row(
+          children: [
+            PosterImage(d.imageUrl, width: 56, height: 68, radius: 12),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    d.title,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: AppColors.mutedText),
+                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
                   ),
-                ),
-              ],
+                  const SizedBox(height: 4),
+                  Text(subtitle, style: const TextStyle(fontSize: 12, color: AppColors.mutedText)),
+                ],
+              ),
             ),
-          );
-        }
-
-        final id = details.id;
-        final pending = watchlist.isPending(id);
-        final subtitle = [
-          details.score == null ? 'Not rated' : '★ ${details.score!.toStringAsFixed(1)}',
-          if (details.status != null) details.status!,
-          if (details.episodes != null) '${details.episodes} eps',
-        ].join(' · ');
-
-        return PressCard(
-          onTap: () => _open(context, details),
-          child: _card(
-            Row(
-              children: [
-                PosterImage(details.imageUrl, width: 56, height: 68, radius: 12),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        details.title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(subtitle, style: const TextStyle(fontSize: 12, color: AppColors.mutedText)),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 8),
-                IconButton(
-                  tooltip: 'Remove from watchlist',
-                  onPressed: pending ? null : () => _remove(context, id),
-                  icon: pending
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.violet),
-                        )
-                      : const Icon(Icons.bookmark_rounded, color: AppColors.violet),
-                ),
-              ],
+            const SizedBox(width: 8),
+            IconButton(
+              tooltip: 'Remove from watchlist',
+              onPressed: pending ? null : () => _remove(context, id),
+              icon: pending
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.violet),
+                    )
+                  : const Icon(Icons.bookmark_rounded, color: AppColors.violet),
             ),
-          ),
-        );
-      },
+          ],
+        ),
+      ),
     );
   }
 
@@ -303,6 +345,42 @@ class _WatchlistTile extends StatelessWidget {
         border: Border.all(color: AppColors.cardBorder),
       ),
       child: child,
+    );
+  }
+}
+
+/// A bold section header for the Anime / Movies groups.
+class _SectionHeader extends StatelessWidget {
+  const _SectionHeader(this.title);
+
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 8, bottom: 8),
+      child: Text(
+        title,
+        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+      ),
+    );
+  }
+}
+
+/// A muted empty-state line shown inside a section with no entries.
+class _EmptySection extends StatelessWidget {
+  const _EmptySection(this.message);
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Text(
+        message,
+        style: const TextStyle(fontSize: 13, color: AppColors.mutedText),
+      ),
     );
   }
 }

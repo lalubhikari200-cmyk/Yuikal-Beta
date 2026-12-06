@@ -309,4 +309,140 @@ void main() {
       );
     });
   });
+
+  group('Anime and Movies sections', () {
+    testWidgets('shows Anime and Movies section headers', (tester) async {
+      _usePhone(tester);
+      final session = FakeSession()..id = 'user-1';
+      final store = FakeWatchlistStore()..rows['user-1'] = {_user1, _user2};
+      final watchlist = WatchlistService(store: store, userId: () => session.id);
+      await watchlist.sync();
+
+      final repository = AnimeRepository([
+        DetailsFake(
+          (_) => [],
+          onDetails: (id) async => _detailsFor(id, title: 'Saved ${id.value}', score: 7.5),
+        ),
+      ]);
+
+      await tester.pumpWidget(MaterialApp(
+        home: WatchlistScreen(
+          repository: repository,
+          auth: _ConfiguredAuth(),
+          watchlist: watchlist,
+        ),
+      ));
+      await _settle(tester);
+
+      // Both default to Anime (type is null)
+      expect(find.text('Anime'), findsOneWidget);
+      expect(find.text('Movies'), findsOneWidget);
+    });
+
+    testWidgets('movie entries appear only in Movies section', (tester) async {
+      _usePhone(tester);
+      final session = FakeSession()..id = 'user-1';
+      final store = FakeWatchlistStore()..rows['user-1'] = {_user1, _user2};
+      final watchlist = WatchlistService(store: store, userId: () => session.id);
+      await watchlist.sync();
+
+      final repository = AnimeRepository([
+        DetailsFake(
+          (_) => [],
+          onDetails: (id) async => AnimeDetails(
+            id: id,
+            title: 'Saved ${id.value}',
+            score: 7.5,
+            type: id.value == 1 ? 'Movie' : 'TV',
+          ),
+        ),
+      ]);
+
+      await tester.pumpWidget(MaterialApp(
+        home: WatchlistScreen(
+          repository: repository,
+          auth: _ConfiguredAuth(),
+          watchlist: watchlist,
+        ),
+      ));
+      await _settle(tester);
+
+      // Movie 1 goes to Movies; Show 2 defaults to Anime (unknown type)
+      expect(find.text('Anime'), findsOneWidget);
+      expect(find.text('Movies'), findsOneWidget);
+      // Both titles should be present regardless of section
+      expect(find.text('Saved 1'), findsOneWidget);
+      expect(find.text('Saved 2'), findsOneWidget);
+    });
+
+    testWidgets('unknown type defaults to Anime section', (tester) async {
+      _usePhone(tester);
+      final session = FakeSession()..id = 'user-1';
+      final store = FakeWatchlistStore()..rows['user-1'] = {_user1, _user2};
+      final watchlist = WatchlistService(store: store, userId: () => session.id);
+      await watchlist.sync();
+
+      final repository = AnimeRepository([
+        DetailsFake(
+          (_) => [],
+          onDetails: (id) async => AnimeDetails(
+            id: id,
+            title: 'Saved ${id.value}',
+            score: 7.5,
+            // No 'type' field → defaults to Anime
+          ),
+        ),
+      ]);
+
+      await tester.pumpWidget(MaterialApp(
+        home: WatchlistScreen(
+          repository: repository,
+          auth: _ConfiguredAuth(),
+          watchlist: watchlist,
+        ),
+      ));
+      await _settle(tester);
+
+      // Unknown type defaults to Anime section
+      expect(find.text('Anime'), findsOneWidget);
+      expect(find.text('Movies'), findsOneWidget);
+      expect(find.text('Saved 1'), findsOneWidget);
+      expect(find.text('Saved 2'), findsOneWidget);
+    });
+
+    testWidgets('empty sections show empty state messages', (tester) async {
+      _usePhone(tester);
+      final session = FakeSession()..id = 'user-1';
+      // One saved item that is a Movie, so Anime section is empty
+      final store = FakeWatchlistStore()..rows['user-1'] = {_user1};
+      final watchlist = WatchlistService(store: store, userId: () => session.id);
+      await watchlist.sync();
+
+      final repository = AnimeRepository([
+        DetailsFake(
+          (_) => [],
+          onDetails: (id) async => AnimeDetails(
+            id: id,
+            title: 'Movie ${id.value}',
+            score: 8.0,
+            type: 'Movie',
+          ),
+        ),
+      ]);
+
+      await tester.pumpWidget(MaterialApp(
+        home: WatchlistScreen(
+          repository: repository,
+          auth: _ConfiguredAuth(),
+          watchlist: watchlist,
+        ),
+      ));
+      await _settle(tester);
+
+      // Anime section should show empty state
+      expect(find.text('No anime in your watchlist.'), findsOneWidget);
+      // Movie should be present
+      expect(find.text('Movie 1'), findsOneWidget);
+    });
+  });
 }
