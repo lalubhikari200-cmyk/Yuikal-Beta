@@ -221,6 +221,12 @@ void main() {
       final repository = AnimeRepository([
         DetailsFake(
           (request) => [anime(1, 'Show 1')],
+          onDetails: (id) async => AnimeDetails(
+            id: id,
+            title: 'Show 1',
+            episodes: 12,
+            type: 'TV',
+          ),
         ),
       ]);
 
@@ -241,7 +247,7 @@ void main() {
       await _settle(tester);
 
       // Should show watched / total and checkboxes
-      expect(find.text('1 / 12 episodes'), findsOneWidget);
+      expect(find.text('0 / 12 episodes · 0%'), findsOneWidget);
       // Should show 12 checkboxes (one for each episode)
       expect(find.byType(Checkbox), findsNWidgets(12));
     });
@@ -251,6 +257,12 @@ void main() {
       final repository = AnimeRepository([
         DetailsFake(
           (request) => [anime(1, 'Show 1')],
+          onDetails: (id) async => AnimeDetails(
+            id: id,
+            title: 'Show 1',
+            episodes: 12,
+            type: 'TV',
+          ),
         ),
       ]);
 
@@ -293,6 +305,12 @@ void main() {
       final repository = AnimeRepository([
         DetailsFake(
           (request) => [anime(1, 'Show 1')],
+          onDetails: (id) async => AnimeDetails(
+            id: id,
+            title: 'Show 1',
+            episodes: 12,
+            type: 'TV',
+          ),
         ),
       ]);
 
@@ -321,6 +339,12 @@ void main() {
       final repository = AnimeRepository([
         DetailsFake(
           (request) => [anime(1, 'Show 1')],
+          onDetails: (id) async => AnimeDetails(
+            id: id,
+            title: 'Show 1',
+            episodes: null,
+            type: 'TV',
+          ),
         ),
       ]);
 
