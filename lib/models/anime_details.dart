@@ -152,7 +152,7 @@ class AnimeTrailer {
   /// method must never throw, or it will prevent the rest of the Anime Details
   /// from loading (intermittent user-visible errors).
   factory AnimeTrailer.fromMap(Map<String, dynamic> map) {
-    final m = map as Map<String, dynamic>;
+    final m = map;
 
     String? youtubeId(m) => m['youtube_id'] is String ? m['youtube_id'] : null;
     String? url(m) => m['url'] is String ? m['url'] : null;
