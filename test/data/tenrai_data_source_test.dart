@@ -168,7 +168,7 @@ void main() {
       }).streaming(const AnimeId(AnimeIdSource.myAnimeList, 1));
 
       expect(asked.host, 'api.tenrai.org');
-      expect(asked.path, '/v1/anime/1');
+      expect(asked.path, '/v1/anime/1/streaming');
       expect(result, hasLength(3));
       expect(result[0].name, 'Crunchyroll');
       expect(result[0].url, 'https://crunchyroll.com/anime/1');
@@ -188,7 +188,7 @@ void main() {
       }).streaming(const AnimeId(AnimeIdSource.myAnimeList, 1));
 
       expect(asked.host, 'api.tenrai.org');
-      expect(asked.path, '/v1/anime/1');
+      expect(asked.path, '/v1/anime/1/streaming');
       expect(result, isEmpty);
     });
 
@@ -202,8 +202,8 @@ void main() {
       }).streaming(const AnimeId(AnimeIdSource.myAnimeList, 1));
 
       expect(asked.host, 'api.tenrai.org');
-      expect(asked.path, '/v1/anime/1');
-      expect(result, isNull);
+      expect(asked.path, '/v1/anime/1/streaming');
+      expect(result, isEmpty);
     });
 
     test('handles null name fields gracefully', () async {
@@ -221,7 +221,7 @@ void main() {
       }).streaming(const AnimeId(AnimeIdSource.myAnimeList, 1));
 
       expect(asked.host, 'api.tenrai.org');
-      expect(asked.path, '/v1/anime/1');
+      expect(asked.path, '/v1/anime/1/streaming');
       expect(result, hasLength(2));
       expect(result[0].name, isNull);
       expect(result[0].url, 'https://crunchyroll.com/anime/1');
@@ -244,7 +244,7 @@ void main() {
       }).streaming(const AnimeId(AnimeIdSource.myAnimeList, 1));
 
       expect(asked.host, 'api.tenrai.org');
-      expect(asked.path, '/v1/anime/1');
+      expect(asked.path, '/v1/anime/1/streaming');
       expect(result, hasLength(2));
       expect(result[0].url, isNull); // invalid scheme
       expect(result[1].url, 'https://good.url');

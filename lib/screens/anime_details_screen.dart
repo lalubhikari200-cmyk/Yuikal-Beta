@@ -146,7 +146,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
   /// Opens a streaming provider URL in the browser.
   Future<void> _openStreaming(ExternalLink link) async {
     final url = link.url;
-    if (!url.startsWith('http://') && !url.startsWith('https://')) {
+    if (url == null || (!url.startsWith('http://') && !url.startsWith('https://'))) {
       return;
     }
     if (!await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication)) {
@@ -212,6 +212,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
             onTrailer: _openTrailer,
             progress: progress,
             streaming: snapshot.data!.streaming,
+            onOpenStreaming: _openStreaming,
           );
         },
       ),
@@ -229,6 +230,7 @@ class _DetailsBody extends StatelessWidget {
     required this.onTrailer,
     this.progress, // optional EpisodeProgressService
     this.streaming, // optional List<ExternalLink>
+    this.onOpenStreaming, // optional streaming callback
   });
 
   final AnimeDetails details;
@@ -239,6 +241,7 @@ class _DetailsBody extends StatelessWidget {
   final Future<void> Function(AnimeTrailer?) onTrailer;
   final EpisodeProgressService? progress;
   final List<ExternalLink>? streaming;
+  final Future<void> Function(ExternalLink)? onOpenStreaming;
 
   @override
   Widget build(BuildContext context) {
@@ -285,7 +288,7 @@ class _DetailsBody extends StatelessWidget {
                 _Chips(title: 'Themes', items: details.themes),
                 _Chips(title: 'Studios', items: details.studios),
                 _TrailerSection(trailer: details.trailer, onOpen: onTrailer),
-                _StreamingSection(streaming: streaming, onOpen: _openStreaming),
+                _StreamingSection(streaming: streaming, onOpen: onOpenStreaming),
                 _InfoCard(details: details),
               ],
             ),
@@ -731,8 +734,10 @@ class _StreamingSection extends StatelessWidget {
     final seen = <String>{};
     final unique = <ExternalLink>[];
     for (final link in streaming) {
-      if (!seen.contains(link.url)) {
-        seen.add(link.url);
+      final url = link.url;
+      if (url == null) continue;
+      if (!seen.contains(url)) {
+        seen.add(url);
         unique.add(link);
       }
     }
@@ -747,8 +752,7 @@ class _StreamingSection extends StatelessWidget {
           children: [
             for (final link in unique)
               _StreamingCard(
-                name: link.name,
-                url: link.url,
+                link: link,
                 onOpen: onOpen,
               ),
           ],
@@ -761,27 +765,18 @@ class _StreamingSection extends StatelessWidget {
 /// A clickable card for a streaming provider link.
 class _StreamingCard extends StatelessWidget {
   const _StreamingCard({
-    required this.name,
-    required this.url,
+    required this.link,
     required this.onOpen,
   });
 
-  final String name;
-  final String url;
+  final ExternalLink link;
   final Future<void> Function(ExternalLink) onOpen;
 
   @override
   Widget build(BuildContext context) {
     return InkWell(
       onTap: () async {
-        final success = await launchUrl(
-          Uri.parse(url),
-          mode: LaunchMode.externalApplication,
-        );
-        if (!success) {
-          // Silently ignore launch failure
-          return;
-        }
+        await onOpen(link);
       },
       borderRadius: BorderRadius.circular(12),
       child: Container(
@@ -794,7 +789,7 @@ class _StreamingCard extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-              name,
+              link.name,
               style: const TextStyle(
                 fontSize: 12,
                 color: AppColors.lavender,
@@ -813,7 +808,8 @@ class _StreamingCard extends StatelessWidget {
   }
 }
 
-/// YouTube thumbnail widget with loading placeholder and error fallback. extends StatelessWidget {
+/// YouTube thumbnail widget with loading placeholder and error fallback.
+class _YouTubeThumbnail extends StatelessWidget {
   const _YouTubeThumbnail({
     required this.youtubeId,
     required this.fallbackTitle,

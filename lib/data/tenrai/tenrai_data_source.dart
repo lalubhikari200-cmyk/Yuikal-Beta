@@ -134,9 +134,7 @@ class TenraiDataSource implements AnimeDataSource, AnimeDetailsSource, AnimeMovi
       if (item is! Map<String, dynamic>) continue;
       final name = _text(item['name']);
       final url = _url(item['url']);
-      if (name != null && url != null) {
-        links.add(ExternalLink(name: name, url: url));
-      }
+      links.add(ExternalLink(name: name, url: url));
     }
     return links;
   }
@@ -298,14 +296,14 @@ class TenraiDataSource implements AnimeDataSource, AnimeDetailsSource, AnimeMovi
 
   static String? _text(Object? value) =>
       value is String && value.trim().isNotEmpty ? value.trim() : null;
-}
 
   /// Parse a URL string safely, returning null for empty/invalid values.
   static String? _url(Object? value) =>
       value is String && value.isNotEmpty && _isValidUrl(value) ? value : null;
 
   /// Basic URL validation — must start with a valid scheme.
-  static bool _isValidUrl(String url) {
+  static bool _isValidUrl(dynamic url) {
+    if (url == null) return false;
     return url.startsWith('http://') || url.startsWith('https://');
   }
 }

@@ -32,6 +32,7 @@ class AnimeDetails {
     this.themes = const [],
     this.studios = const [],
     this.trailer, // NEW: YouTube trailer info from Tenrai API
+    this.streaming, // NEW: Streaming provider links from Tenrai API
   });
 
   final AnimeId id;
@@ -218,10 +219,10 @@ class ExternalLink {
   });
 
   /// Provider name (e.g. "Crunchyroll", "Netflix", "HIDIVE").
-  final String name;
+  final String? name;
 
   /// Streaming URL for the provider.
-  final String url;
+  final String? url;
 
   factory ExternalLink.fromMap(Map<String, dynamic> map) {
     final m = map;
@@ -234,7 +235,8 @@ class ExternalLink {
   static String? _url(Object? value) =>
       value is String && value.isNotEmpty && _isValidUrl(value) ? value : null;
 
-  static bool _isValidUrl(String url) {
+  static bool _isValidUrl(dynamic url) {
+    if (url == null) return false;
     return url.startsWith('http://') || url.startsWith('https://');
   }
 }
