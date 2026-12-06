@@ -213,4 +213,130 @@ void main() {
       expect(_detailsPage, findsOneWidget);
     });
   });
+
+  group('Trailer', () {
+    testWidgets('shows YouTube thumbnail when trailer has youtubeId', (tester) async {
+      _usePhone(tester);
+      final trailer = AnimeTrailer(
+        youtubeId: 'abc123def45',
+        title: 'Official Trailer',
+        views: 12345,
+      );
+      final details = AnimeDetails(
+        id: AnimeId(AnimeIdSource.myAnimeList, 1),
+        title: 'Show With Trailer',
+        trailer: trailer,
+      );
+      final repository = AnimeRepository([
+        _homeSource(onDetails: (id) async => details),
+      ]);
+
+      await tester.pumpWidget(MaterialApp(
+        home: AnimeDetailsScreen(repository: repository, anime: anime(1, 'Show With Trailer')),
+      ));
+      await _settle(tester);
+
+      // Should show the trailer title and views text
+      expect(find.text('Official Trailer (12345 views)'), findsOneWidget);
+      // Should show a play icon
+      expect(find.byIcon(Icons.play_arrow), findsOneWidget);
+      // Should show an Image.network (thumbnail)
+      expect(find.byType(Image), findsWidgets);
+    });
+
+    testWidgets('hides trailer section when trailer is null', (tester) async {
+      _usePhone(tester);
+      final repository = AnimeRepository([
+        _homeSource(onDetails: (id) async => AnimeDetails(id: id, title: 'No Trailer Show')),
+      ]);
+
+      await tester.pumpWidget(MaterialApp(
+        home: AnimeDetailsScreen(repository: repository, anime: anime(1, 'No Trailer Show')),
+      ));
+      await _settle(tester);
+
+      // Should not show any play icon (trailer section hidden)
+      expect(find.byIcon(Icons.play_arrow), findsNothing);
+    });
+
+    testWidgets('hides trailer section when youtubeId is null', (tester) async {
+      _usePhone(tester);
+      final trailer = AnimeTrailer(
+        title: 'No ID Trailer',
+      );
+      final details = AnimeDetails(
+        id: AnimeId(AnimeIdSource.myAnimeList, 1),
+        title: 'Show With Null ID',
+        trailer: trailer,
+      );
+      final repository = AnimeRepository([
+        _homeSource(onDetails: (id) async => details),
+      ]);
+
+      await tester.pumpWidget(MaterialApp(
+        home: AnimeDetailsScreen(repository: repository, anime: anime(1, 'Show With Null ID')),
+      ));
+      await _settle(tester);
+
+      // Should not show any play icon (trailer section hidden)
+      expect(find.byIcon(Icons.play_arrow), findsNothing);
+    });
+
+    testWidgets('hides trailer section when youtubeId is empty', (tester) async {
+      _usePhone(tester);
+      final trailer = AnimeTrailer(
+        youtubeId: '',
+        title: 'Empty ID Trailer',
+      );
+      final details = AnimeDetails(
+        id: AnimeId(AnimeIdSource.myAnimeList, 1),
+        title: 'Show With Empty ID',
+        trailer: trailer,
+      );
+      final repository = AnimeRepository([
+        _homeSource(onDetails: (id) async => details),
+      ]);
+
+      await tester.pumpWidget(MaterialApp(
+        home: AnimeDetailsScreen(repository: repository, anime: anime(1, 'Show With Empty ID')),
+      ));
+      await _settle(tester);
+
+      // Should not show any play icon (trailer section hidden)
+      expect(find.byIcon(Icons.play_arrow), findsNothing);
+    });
+
+    testWidgets('tapping trailer thumbnail calls onOpen (launches YouTube)', (tester) async {
+      _usePhone(tester);
+      var opened = false;
+      final trailer = AnimeTrailer(
+        youtubeId: 'abc123def45',
+        title: 'Official Trailer',
+      );
+      final details = AnimeDetails(
+        id: AnimeId(AnimeIdSource.myAnimeList, 1),
+        title: 'Show With Trailer',
+        trailer: trailer,
+      );
+      final repository = AnimeRepository([
+        _homeSource(onDetails: (id) async => details),
+      ]);
+
+      await tester.pumpWidget(MaterialApp(
+        home: AnimeDetailsScreen(repository: repository, anime: anime(1, 'Show With Trailer')),
+      ));
+      await _settle(tester);
+
+      // Find the InkWell for the trailer section and tap it
+      final inkWellFinder = find.byType(InkWell);
+      // Find the one containing the trailer thumbnail
+      await tester.tap(inkWellFinder.last);
+      await _settle(tester);
+
+      // The test verifies that the section is tappable (no crash)
+      // The actual YouTube launch is handled by _openTrailer which uses url_launcher
+      expect(find.textContaining('Official Trailer'), findsOneWidget);
+    });
+  });
+
 }

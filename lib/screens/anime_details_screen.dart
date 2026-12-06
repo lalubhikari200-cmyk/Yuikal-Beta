@@ -429,38 +429,45 @@ class _TrailerSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = trailer;
-    if (t == null || t.youtubeId == null) {
+    if (t == null || t.youtubeId == null || t.youtubeId!.isEmpty) {
       return const SizedBox.shrink();
     }
 
-  final title = t.title ?? 'Trailer';
-  final views = t.views != null ? '(${t.views} views)' : '';
+    final title = t.title ?? 'Trailer';
+    final views = t.views != null ? '(${t.views} views)' : '';
 
-  return Padding(
-    padding: const EdgeInsets.only(top: 22, bottom: 8),
-    child: InkWell(
-      onTap: () async => await onOpen(t),
-      borderRadius: BorderRadius.circular(12),
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        decoration: BoxDecoration(
-          color: AppColors.navPill,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
+    return Padding(
+      padding: const EdgeInsets.only(top: 22, bottom: 8),
+      child: InkWell(
+        onTap: () async => await onOpen(t),
+        borderRadius: BorderRadius.circular(12),
+        child: Stack(
+          clipBehavior: Clip.none,
           children: [
-            const Icon(
-              Icons.play_arrow,
-              color: Colors.white,
-              size: 20,
+            // YouTube thumbnail with loading placeholder and error fallback
+            _YouTubeThumbnail(
+              youtubeId: t.youtubeId!,
+              fallbackTitle: '$title $views',
             ),
-            const SizedBox(width: 8),
-            Expanded(
+            // Play icon overlay positioned absolutely
+            const Positioned(
+              top: 8,
+              left: 8,
+              child: Icon(
+                Icons.play_arrow,
+                color: Colors.white,
+                size: 28,
+              ),
+            ),
+            // Title and views at bottom
+            Positioned(
+              bottom: 8,
+              left: 8,
+              right: 8,
               child: Text(
                 '$title $views',
                 style: const TextStyle(
-                  fontSize: 14,
+                  fontSize: 12,
                   fontWeight: FontWeight.w600,
                   color: Colors.white,
                 ),
@@ -471,8 +478,42 @@ class _TrailerSection extends StatelessWidget {
           ],
         ),
       ),
-    ),
-  );
+    );
+  }
+}
+
+/// YouTube thumbnail widget with loading placeholder and error fallback.
+class _YouTubeThumbnail extends StatelessWidget {
+  const _YouTubeThumbnail({
+    required this.youtubeId,
+    required this.fallbackTitle,
+  });
+
+  final String youtubeId;
+  final String fallbackTitle;
+
+  @override
+  Widget build(BuildContext context) {
+    final imageUrl =
+        'https://img.youtube.com/vi/$youtubeId/hqdefault.jpg';
+
+    const placeholder = ColoredBox(
+      color: AppColors.surface,
+      child: Center(
+        child: Icon(Icons.image_outlined, color: AppColors.violet),
+      ),
+    );
+
+    return Image.network(
+      imageUrl,
+      fit: BoxFit.cover,
+      width: double.infinity,
+      height: 200,
+      excludeFromSemantics: true,
+      frameBuilder: (context, child, frame, loadedNow) =>
+          loadedNow || frame != null ? child : placeholder,
+      errorBuilder: (context, error, stack) => placeholder,
+    );
   }
 }
 
