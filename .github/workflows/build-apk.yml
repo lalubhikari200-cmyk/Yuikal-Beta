@@ -92,12 +92,6 @@ jobs:
         run: cp build/app/outputs/flutter-apk/app-release.apk YUIKAL-preview.apk
       # Always available for inspection, whether or not this run publishes a
       # Release — lets a manual run be verified first (see "publish_release").
-      - name: Upload build artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: YUIKAL-preview-apk
-          path: YUIKAL-preview.apk
-          retention-days: 14
       - name: Publish APK
         if: github.event_name == 'push' || inputs.publish_release == true
         env:
