@@ -214,7 +214,156 @@ void main() {
     });
   });
 
-  group('Trailer', () {
+    group('Episode Progress', () {
+    testWidgets('shows episode checkboxes when total episodes known', (tester) async {
+      _usePhone(tester);
+      final repository = AnimeRepository([
+        DetailsFake(
+          (request) => AnimeDetails(
+            id: AnimeId(AnimeIdSource.myAnimeList, 1),
+            title: 'Show 1',
+            episodes: 12,
+            type: 'TV',
+          ),
+        ),
+      ]);
+
+      final episodeProgress = EpisodeProgressService(
+        store: FakeEpisodeProgressStore(),
+        userId: () => 'user-1',
+        animeId: AnimeId(AnimeIdSource.myAnimeList, 1),
+        totalEpisodes: 12,
+      );
+
+      await tester.pumpWidget(MaterialApp(
+        home: AnimeDetailsScreen(
+          repository: repository,
+          anime: anime(1, 'Show 1'),
+          episodeProgress: episodeProgress,
+        ),
+      ));
+      await _settle(tester);
+
+      // Should show watched / total and checkboxes
+      expect(find.text('1 / 12 episodes'), findsOneWidget);
+      // Should show 12 checkboxes (one for each episode)
+      expect(find.byType(Checkbox), findsNWidgets(12));
+    });
+
+    testWidgets('toggles episode progress with optimistic update', (tester) async {
+      _usePhone(tester);
+      final repository = AnimeRepository([
+        DetailsFake(
+          (request) => AnimeDetails(
+            id: AnimeId(AnimeIdSource.myAnimeList, 1),
+            title: 'Show 1',
+            episodes: 12,
+            type: 'TV',
+          ),
+        ),
+      ]);
+
+      final episodeProgress = EpisodeProgressService(
+        store: FakeEpisodeProgressStore(),
+        userId: () => 'user-1',
+        animeId: AnimeId(AnimeIdSource.myAnimeList, 1),
+        totalEpisodes: 12,
+      );
+
+      await tester.pumpWidget(MaterialApp(
+        home: AnimeDetailsScreen(
+          repository: repository,
+          anime: anime(1, 'Show 1'),
+          episodeProgress: episodeProgress,
+        ),
+      ));
+      await _settle(tester);
+
+      // Initially episode 1 not watched
+      expect(find.text('0 / 12 episodes · 0%'), findsOneWidget);
+
+      // Toggle episode 1 on (optimistic update)
+      await tester.tap(find.byType(Checkbox).first);
+      await _settle(tester);
+
+      // Should show episode 1 now watched
+      expect(find.text('1 / 12 episodes'), findsOneWidget);
+
+      // Toggle episode 1 off (optimistic rollback)
+      await tester.tap(find.byType(Checkbox).first);
+      await _settle(tester);
+
+      // Should show back to 0 watched
+      expect(find.text('0 / 12 episodes · 0%'), findsOneWidget);
+    });
+
+    testWidgets('signed-out user gets sign-in hint', (tester) async {
+      _usePhone(tester);
+      final repository = AnimeRepository([
+        DetailsFake(
+          (request) => AnimeDetails(
+            id: AnimeId(AnimeIdSource.myAnimeList, 1),
+            title: 'Show 1',
+            episodes: 12,
+            type: 'TV',
+          ),
+        ),
+      ]);
+
+      final episodeProgress = EpisodeProgressService(
+        store: FakeEpisodeProgressStore(),
+        userId: () => null, // signed out
+        animeId: AnimeId(AnimeIdSource.myAnimeList, 1),
+        totalEpisodes: 12,
+      );
+
+      await tester.pumpWidget(MaterialApp(
+        home: AnimeDetailsScreen(
+          repository: repository,
+          anime: anime(1, 'Show 1'),
+          episodeProgress: episodeProgress,
+        ),
+      ));
+      await _settle(tester);
+
+      // Should show sign-in hint instead of checkboxes
+      expect(find.text(episodeProgressSignInHint), findsOneWidget);
+    });
+
+    testWidgets('shows nothing when episodes is null', (tester) async {
+      _usePhone(tester);
+      final repository = AnimeRepository([
+        DetailsFake(
+          (request) => AnimeDetails(
+            id: AnimeId(AnimeIdSource.myAnimeList, 1),
+            title: 'Show 1',
+            episodes: null,
+            type: 'TV',
+          ),
+        ),
+      ]);
+
+      final episodeProgress = EpisodeProgressService(
+        store: FakeEpisodeProgressStore(),
+        userId: () => 'user-1',
+        animeId: AnimeId(AnimeIdSource.myAnimeList, 1),
+        totalEpisodes: null,
+      );
+
+      await tester.pumpWidget(MaterialApp(
+        home: AnimeDetailsScreen(
+          repository: repository,
+          anime: anime(1, 'Show 1'),
+          episodeProgress: episodeProgress,
+        ),
+      ));
+      await _settle(tester);
+
+      // Should show nothing for episode progress
+      expect(find.text(' episodes'), findsNothing);
+    });
+
+    group('Trailer', () {
 
       _usePhone(tester);
       final trailer = AnimeTrailer(

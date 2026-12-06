@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/anime_exception.dart';
 import '../data/anime_repository.dart';
+import '../data/supabase/episode_progress_service.dart';
 import '../data/supabase/watchlist_service.dart';
 import '../models/anime.dart';
 import '../models/anime_details.dart';
@@ -37,6 +38,7 @@ class AnimeDetailsScreen extends StatefulWidget {
     required this.repository,
     required this.anime,
     this.watchlist,
+    this.episodeProgress,
   });
 
   final AnimeRepository repository;
@@ -45,12 +47,16 @@ class AnimeDetailsScreen extends StatefulWidget {
   /// Defaults to the app-wide wishlist. Tests pass their own.
   final WatchlistService? watchlist;
 
+  /// Defaults to a Supabase-backed service. Tests pass their own.
+  final EpisodeProgressService? episodeProgress;
+
   @override
   State<AnimeDetailsScreen> createState() => _AnimeDetailsScreenState();
 }
 
 class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
   late Future<AnimeDetails> _future;
+  late EpisodeProgressService _progress;
 
   WatchlistService get _watchlist => widget.watchlist ?? watchlistService;
 
@@ -103,6 +109,21 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
     }
   }
 
+  EpisodeProgressService _progressFor(AnimeDetails details) {
+    if (widget.episodeProgress != null) {
+      _progress = widget.episodeProgress!;
+      return _progress;
+    }
+    final userId = () => supabaseClient?.auth.currentUser?.id;
+    _progress = EpisodeProgressService(
+      store: SupabaseEpisodeProgressStore(),
+      userId: userId,
+      animeId: widget.anime.id,
+      totalEpisodes: details.episodes,
+    );
+    return _progress;
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -130,6 +151,10 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
           }
           final details = snapshot.data;
           if (details == null) return const LoadingView();
+
+          // Lazy-init episode progress service when details are available.
+          final progress = _progressFor(details);
+
           return _DetailsBody(
             details: details,
             fallbackImage: widget.anime.imageUrl,
@@ -137,6 +162,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
             pending: _watchlist.isPending(widget.anime.id),
             onToggleWatchlist: _toggleWatchlist,
             onTrailer: _openTrailer,
+            progress: progress,
           );
         },
       ),
@@ -152,6 +178,7 @@ class _DetailsBody extends StatelessWidget {
     required this.pending,
     required this.onToggleWatchlist,
     required this.onTrailer,
+    this.progress, // optional EpisodeProgressService
   });
 
   final AnimeDetails details;
@@ -160,12 +187,14 @@ class _DetailsBody extends StatelessWidget {
   final bool pending;
   final VoidCallback onToggleWatchlist;
   final Future<void> Function(AnimeTrailer?) onTrailer;
+  final EpisodeProgressService? progress;
 
   @override
   Widget build(BuildContext context) {
     final image = details.imageUrl ?? fallbackImage;
     final synopsis = details.synopsis;
     final background = details.background;
+    final hasEpisodes = details.episodes != null;
 
     return SingleChildScrollView(
       padding: const EdgeInsets.only(bottom: 32),
@@ -186,6 +215,13 @@ class _DetailsBody extends StatelessWidget {
                   pending: pending,
                   onPressed: onToggleWatchlist,
                 ),
+                if (hasEpisodes) ...[
+                  const _SectionTitle('Episode Progress'),
+                  _EpisodeProgress(
+                    progress: progress,
+                    episodes: details.episodes!,
+                  ),
+                ],
                 if (synopsis != null) ...[
                   const _SectionTitle('Synopsis'),
                   Text(synopsis, style: _bodyStyle),
@@ -209,6 +245,146 @@ class _DetailsBody extends StatelessWidget {
 }
 
 const _bodyStyle = TextStyle(fontSize: 14, height: 1.5, color: AppColors.lavender);
+
+/// Episode progress section with checkboxes, watched count, total, and percent.
+class _EpisodeProgress extends StatefulWidget {
+  const _EpisodeProgress({
+    required this.progress,
+    required this.episodes,
+  });
+
+  final EpisodeProgressService? progress;
+  final int episodes;
+
+  @override
+  State<_EpisodeProgress> createState() => _EpisodeProgressState();
+}
+
+class _EpisodeProgressState extends State<_EpisodeProgress> {
+  @override
+  void initState() {
+    super.initState();
+    final p = widget.progress;
+    if (p != null) {
+      p.addListener(_onChanged);
+      if (p.status == EpisodeProgressStatus.idle) {
+        p.sync();
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.progress?.removeListener(_onChanged);
+    super.dispose();
+  }
+
+  void _onChanged() {
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _toggle(int episode, bool completed) async {
+    final p = widget.progress;
+    if (p == null) return;
+    if (!p.isSignedIn) {
+      if (mounted) showMessage(context, episodeProgressSignInHint);
+      return;
+    }
+    try {
+      await p.toggleEpisode(episode, completed);
+    } catch (_) {
+      if (mounted) {
+        showMessage(
+          context,
+          EpisodeProgressException.friendly(_).message,
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = widget.progress;
+    final total = widget.episodes;
+
+    if (p == null) {
+      return const SizedBox.shrink();
+    }
+
+    // Loading state
+    if (p.status == EpisodeProgressStatus.loading &&
+        p.completedEpisodes.isEmpty) {
+      return const Center(
+        child: Padding(
+          padding: EdgeInsets.all(16),
+          child: CircularProgressIndicator(color: AppColors.violet),
+        ),
+      );
+    }
+
+    // Error state
+    if (p.status == EpisodeProgressStatus.error) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            p.errorMessage ?? 'Could not load episode progress.',
+            style: const TextStyle(fontSize: 13, color: AppColors.mutedText),
+          ),
+          const SizedBox(height: 8),
+          TextButton(
+            onPressed: () => p.sync(force: true),
+            style: TextButton.styleFrom(foregroundColor: AppColors.link),
+            child: const Text('Retry'),
+          ),
+        ],
+      );
+    }
+
+    // Signed-out state
+    if (!p.isSignedIn) {
+      return Text(
+        episodeProgressSignInHint,
+        style: const TextStyle(fontSize: 13, color: AppColors.mutedText),
+      );
+    }
+
+    final watched = p.watchedCount;
+    final percent = p.progressPercent;
+    final percentText = percent == null
+        ? ''
+        : ' · ${(percent * 100).toStringAsFixed(0)}%';
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          '$watched / $total episodes$percentText',
+          style: const TextStyle(fontSize: 13, color: AppColors.mutedText),
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 4,
+          runSpacing: 4,
+          children: [
+            for (int i = 1; i <= total; i++)
+              SizedBox(
+                width: 40,
+                height: 40,
+                child: Checkbox(
+                  value: p.completedEpisodes.contains(i),
+                  onChanged: p.isPending(i)
+                      ? null
+                      : (value) => _toggle(i, value ?? false),
+                  activeColor: AppColors.violet,
+                ),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}
 
 class _Header extends StatelessWidget {
   const _Header({required this.details, required this.image});
