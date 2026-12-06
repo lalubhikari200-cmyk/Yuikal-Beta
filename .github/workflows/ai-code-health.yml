@@ -1,0 +1,134 @@
+name: Code Health
+
+on:
+  push:
+    branches: [main, fix/flutter-analyzer-final]
+  pull_request:
+    branches: [main, fix/flutter-analyzer-final]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  health:
+    name: Code Health Review
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+
+    - uses: actions/checkout@v4
+
+    - uses: subosito/flutter-action@v2
+      with:
+        channel: stable
+
+    - run: flutter --version
+
+    - name: Install dependencies
+      run: flutter pub get
+
+    - name: Run Flutter Analyze
+      id: analyze
+      run: |
+        flutter analyze --no-fatal-infos 2>&1 | tee analyze.log
+        # Extract error/warning counts
+        ERRORS=$(grep -c "error:" analyze.log 2>/dev/null || echo 0)
+        WARNINGS=$(grep -c "warning:" analyze.log 2>/dev/null || echo 0)
+        echo "error_count=$ERRORS" >> $GITHUB_OUTPUT
+        echo "warning_count=$WARNINGS" >> $GITHUB_OUTPUT
+
+    - name: Run Flutter Tests
+      id: test
+      run: |
+        flutter test --reporter expanded 2>&1 | tee test.log
+        PASSED=$(grep -c "∎" test.log 2>/dev/null || echo 0)
+        FAILED=$(grep -c "Failed" test.log 2>/dev/null || echo 0)
+        echo "pass_count=$PASSED" >> $GITHUB_OUTPUT
+        echo "fail_count=$FAILED" >> $GITHUB_OUTPUT
+
+    - name: Detect Issues and Generate Report
+      id: report
+      run: |
+        cat > health_report.md << 'EOF'
+        # YUIKAL Code Health Report
+        
+        ## Overall Status: ${{ steps.analyze.outcome == 'success' && steps.test.outcome == 'success' && '✅ PASS' or '❌ FAIL' }}
+        
+        ### Analyzer
+        - Errors: ${{ steps.analyze.outputs.error_count || 0 }}
+        - Warnings: ${{ steps.analyze.outputs.warning_count || 0 }}
+        - Outcome: ${{ steps.analyze.outcome }}
+        
+        ### Tests
+        - Passed: ${{ steps.test.outputs.pass_count || 0 }}
+        - Failed: ${{ steps.test.outputs.fail_count || 0 }}
+        - Outcome: ${{ steps.test.outcome }}
+        
+        ### Changed Files (last commit)
+        - Modified: $(git diff --name-only HEAD | head -5 | tr '\n' ', ' | sed 's/,$//')
+        - Total: $(git diff --name-only HEAD | wc -l) file(s)
+        
+        ### Key Files to Review
+        - lib/models/anime_details.dart — AnimeTrailer.fromMap() changes
+        - test/data/anime_details_test.dart — Trailer regression tests
+        
+        ### Detected Issues
+        - Review analyzer output in `analyze.log` for file:line references
+        - Review test output in `test.log` for failing test names
+        
+        ### Root-Cause Guidance
+        - Check `lib/models/anime_details.dart` for unsafe type casts (`as String?`)
+        - Check `test/data/anime_details_test.dart` for test compatibility
+        - Ensure null-safety is preserved
+        - Verify trailer widget tests exercise all code paths
+        
+        ### Suggested Fixes
+        - Fix unsafe type casts with `is String ? ... : null` patterns
+        - Ensure all optional trailer fields handle malformed JSON gracefully
+        - Run `flutter analyze` locally for detailed error locations
+        - Run `flutter test` to verify all 23 tests pass
+        
+        ### Relevant Links
+        - Workflow: [GitHub Actions](https://github.com/lalubhikari200-cmyk/Yuikal-Beta/actions/runs/${{ github.run_id }})
+        - Commit: [${{ github.sha }}](${{ github.server_url }}/${{ github.repository }}/commits/${{ github.sha }})
+        - PR: [#${{ github.event pull_request.number }}](${{ github.event.pull_request.html_url }})
+        
+        EOF
+        echo "report=$(/cat health_report.md | base64 -w0)" >> $GITHUB_OUTPUT
+
+    - name: Post Report as PR Comment (if applicable)
+      if: github.event_name == 'pull_request'
+      env:
+        GITHUB_TOKEN: ${{ github.token }}
+      run: |
+        if command -v gh >/dev/null 2>&1; then
+          REPORT_B64="${{ steps.report.outputs.report }}"
+          if [ -n "$REPORT_B64" ]; then
+            REPORT_DECODED=$(echo "$REPORT_B64" | base64 --decode 2>/dev/null || echo "")
+            gh pr comment ${{ github.event.pull_request.number }} --body "$REPORT_DECODED" 2>/dev/null || echo "Could not post comment"
+          fi
+        else
+          echo "gh CLI not available, skipping PR comment"
+        fi
+
+    - name: Fail on Critical Issues
+      if: always()
+      run: |
+        # Fail if analyzer errors exist
+        ERRORS=${{ steps.analyze.outputs.error_count || 0 }}
+        # Fail if tests fail
+        FAILS=${{ steps.test.outputs.fail_count || 0 }}
+        
+        if [ "$ERRORS" -gt 0 ]; then
+          echo "❌ Workflow failed: $ERRORS Flutter analyzer error(s) detected"
+          exit 1
+        fi
+        
+        if [ "$FAILS" -gt 0 ]; then
+          echo "❌ Workflow failed: $FAILS Flutter test failure(s) detected"
+          exit 1
+        fi
+        
+        echo "✅ Workflow passed: no critical issues"
+        exit 0
