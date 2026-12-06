@@ -27,3 +27,13 @@ abstract interface class AnimeDetailsSource {
   /// Throws `AnimeException` if the anime is not found or not allowed.
   Future<AnimeDetails> details(AnimeId id);
 }
+
+/// Optional extra for sources that can list anime movies.
+///
+/// Kept separate from [AnimeDataSource] so existing sources do not have to
+/// change. The repository only asks sources that implement it.
+abstract interface class AnimeMovieSource implements AnimeDataSource {
+  /// Returns anime whose media type is "Movie".
+  /// Throws `AnimeException` on failure.
+  Future<List<Anime>> movies();
+}

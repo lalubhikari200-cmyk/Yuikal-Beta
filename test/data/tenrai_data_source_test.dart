@@ -45,6 +45,74 @@ void main() {
     expect(result.single.ratingAndGenre, '★ 8.7 · Action');
   });
 
+  group('Anime type parsing', () {
+    test('parses type "TV" from API response', () async {
+      final result = await source((_) async => reply([
+            {
+              ...entry,
+              'type': 'TV',
+            },
+          ])).search('one');
+      expect(result.single.type, 'TV');
+      expect(result.single.isMovie, isFalse);
+    });
+
+    test('parses type "Movie" from API response', () async {
+      final result = await source((_) async => reply([
+            {
+              ...entry,
+              'type': 'Movie',
+            },
+          ])).search('one');
+      expect(result.single.type, 'Movie');
+      expect(result.single.isMovie, isTrue);
+    });
+
+    test('handles missing type (null)', () async {
+      final result = await source((_) async => reply([
+            {
+              ...entry,
+            },
+          ])).search('one');
+      expect(result.single.type, isNull);
+      expect(result.single.isMovie, isFalse);
+    });
+
+    test('handles invalid type (non-string)', () async {
+      final result = await source((_) async => reply([
+            {
+              ...entry,
+              'type': 123,
+            },
+          ])).search('one');
+      expect(result.single.type, isNull);
+      expect(result.single.isMovie, isFalse);
+    });
+
+    test('handles blank type string', () async {
+      final result = await source((_) async => reply([
+            {
+              ...entry,
+              'type': '   ',
+            },
+          ])).search('one');
+      expect(result.single.type, isNull);
+      expect(result.single.isMovie, isFalse);
+    });
+  });
+
+  group('Movie discovery', () {
+    test('movies() sends type=movie filter', () async {
+      late Uri asked;
+      final result = await source((request) async {
+        asked = request.url;
+        return reply([entry]);
+      }).movies();
+      expect(asked.queryParameters['type'], 'movie');
+      expect(result, hasLength(1));
+    });
+  });
+
   test("asks for yesterday's schedule in Japan time", () async {
     late Uri asked;
     final result = await source(

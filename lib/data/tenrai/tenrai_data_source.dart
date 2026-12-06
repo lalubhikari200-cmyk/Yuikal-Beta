@@ -9,7 +9,7 @@ import '../rate_limited_client.dart';
 /// Everything specific to https://api.tenrai.org/v1 lives in this file.
 /// No API key. Public limits are 4 requests/second and 120/minute per IP;
 /// this stays below both.
-class TenraiDataSource implements AnimeDataSource, AnimeDetailsSource {
+class TenraiDataSource implements AnimeDataSource, AnimeDetailsSource, AnimeMovieSource {
   TenraiDataSource({
     http.Client? client,
     Duration minSpacing = const Duration(milliseconds: 350),
@@ -73,6 +73,18 @@ class TenraiDataSource implements AnimeDataSource, AnimeDetailsSource {
   @override
   Future<List<Anime>> search(String query) => _list('anime', {
         'q': query,
+        'limit': '25',
+      });
+
+  /// Anime movies, ordered by popularity (member count).
+  ///
+  /// Uses the Tenrai `type` filter (`type=movie`); the API does not verify
+  /// regional availability, so results are the full catalogue of movies.
+  @override
+  Future<List<Anime>> movies() => _list('anime', {
+        'type': 'movie',
+        'order_by': 'members',
+        'sort': 'desc',
         'limit': '25',
       });
 
@@ -252,6 +264,7 @@ class TenraiDataSource implements AnimeDataSource, AnimeDetailsSource {
               time: broadcast is Map ? _text(broadcast['time']) : null,
               timeZone: 'JST',
             ),
+      type: _text(json['type']),
     );
   }
 

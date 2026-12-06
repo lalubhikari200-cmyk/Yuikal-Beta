@@ -7,11 +7,12 @@ import 'package:yuikal/models/anime_details.dart';
 
 // Used only by tests. The app itself always uses a real data source.
 
-Anime anime(int id, String title) => Anime(
+Anime anime(int id, String title, {String? type}) => Anime(
       id: AnimeId(AnimeIdSource.myAnimeList, id),
       title: title,
       score: 8.7,
       genres: const ['Action'],
+      type: type,
     );
 
 class FakeSource implements AnimeDataSource {

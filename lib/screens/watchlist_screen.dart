@@ -191,6 +191,7 @@ class _WatchlistTile extends StatelessWidget {
           genres: details.genres,
           season: details.season,
           year: details.year,
+          type: details.type,
         ),
         watchlist: watchlist,
       );

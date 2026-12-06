@@ -65,6 +65,7 @@ class Anime {
     this.season,
     this.year,
     this.broadcast,
+    this.type,
   });
 
   final AnimeId id;
@@ -79,6 +80,13 @@ class Anime {
   final String? season;
   final int? year;
   final BroadcastSlot? broadcast;
+
+  /// The media type reported by the API, for example "TV" or "Movie".
+  /// Null when the source does not provide one.
+  final String? type;
+
+  /// True when this entry is an anime movie.
+  bool get isMovie => type?.toLowerCase() == 'movie';
 
   String get ratingLabel => score == null ? 'Not rated' : '★ ${score!.toStringAsFixed(1)}';
 

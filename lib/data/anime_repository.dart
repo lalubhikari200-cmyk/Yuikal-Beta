@@ -33,6 +33,22 @@ class AnimeRepository {
     return _load('search:${text.toLowerCase()}', (s) => s.search(text));
   }
 
+  /// Anime movies, when the configured source supports them.
+  Future<List<Anime>> movies() {
+    final movieSources = _sources.whereType<AnimeMovieSource>().toList();
+    if (movieSources.isEmpty) {
+      throw const AnimeException(
+        AnimeErrorKind.unsupported,
+        'Movies are not available.',
+      );
+    }
+    return _load(
+      'movies',
+      (s) => (s as AnimeMovieSource).movies(),
+      sources: movieSources.cast<AnimeDataSource>(),
+    );
+  }
+
   /// Details are not cached: the screen loads them once per visit.
   Future<AnimeDetails> details(AnimeId id) async {
     AnimeException? failure;
@@ -59,15 +75,17 @@ class AnimeRepository {
 
   Future<List<Anime>> _load(
     String key,
-    Future<List<Anime>> Function(AnimeDataSource source) request,
-  ) async {
+    Future<List<Anime>> Function(AnimeDataSource source) request, {
+    List<AnimeDataSource>? sources,
+  }) async {
     final cached = _cache[key];
     if (cached != null && _now().difference(cached.$1) < freshFor) {
       return cached.$2;
     }
 
+    final sourceList = sources ?? _sources;
     AnimeException? failure;
-    for (final source in _sources) {
+    for (final source in sourceList) {
       try {
         final seen = <AnimeId>{};
         final result = List<Anime>.unmodifiable(
