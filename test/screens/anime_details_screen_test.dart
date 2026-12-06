@@ -220,12 +220,7 @@ void main() {
       _usePhone(tester);
       final repository = AnimeRepository([
         DetailsFake(
-          (request) => [AnimeDetails(
-            id: AnimeId(AnimeIdSource.myAnimeList, 1),
-            title: 'Show 1',
-            episodes: 12,
-            type: 'TV',
-          )],
+          (request) => [anime(1, 'Show 1')],
         ),
       ]);
 
@@ -255,12 +250,7 @@ void main() {
       _usePhone(tester);
       final repository = AnimeRepository([
         DetailsFake(
-          (request) => [AnimeDetails(
-            id: AnimeId(AnimeIdSource.myAnimeList, 1),
-            title: 'Show 1',
-            episodes: 12,
-            type: 'TV',
-          )],
+          (request) => [anime(1, 'Show 1')],
         ),
       ]);
 
@@ -302,12 +292,7 @@ void main() {
       _usePhone(tester);
       final repository = AnimeRepository([
         DetailsFake(
-          (request) => [AnimeDetails(
-            id: AnimeId(AnimeIdSource.myAnimeList, 1),
-            title: 'Show 1',
-            episodes: 12,
-            type: 'TV',
-          )],
+          (request) => [anime(1, 'Show 1')],
         ),
       ]);
 
@@ -335,12 +320,7 @@ void main() {
       _usePhone(tester);
       final repository = AnimeRepository([
         DetailsFake(
-          (request) => [AnimeDetails(
-            id: AnimeId(AnimeIdSource.myAnimeList, 1),
-            title: 'Show 1',
-            episodes: null,
-            type: 'TV',
-          )],
+          (request) => [anime(1, 'Show 1')],
         ),
       ]);
 
@@ -365,4 +345,5 @@ void main() {
     });
 
 
+  });
 }
