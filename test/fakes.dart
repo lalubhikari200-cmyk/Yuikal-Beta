@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:yuikal/data/anime_data_source.dart';
+import 'package:yuikal/data/supabase/episode_progress_service.dart';
 import 'package:yuikal/data/supabase/watchlist_service.dart';
 import 'package:yuikal/models/anime.dart';
 import 'package:yuikal/models/anime_details.dart';
@@ -106,5 +107,52 @@ class FakeWatchlistStore implements WatchlistStore {
     final error = writeError;
     if (error != null) throw error;
     rows[userId]?.remove(id);
+  }
+}
+
+/// In-memory stand-in for the `episode_progress` table, keyed by user id
+/// and anime id.
+class FakeEpisodeProgressStore implements EpisodeProgressStore {
+  /// completedEpisodes[userId][animeId] = set of completed episode numbers
+  final completedEpisodes = <String, Map<AnimeId, Set<int>>>{};
+
+  Object? fetchError;
+  Object? writeError;
+  Completer<void>? writeGate;
+  Completer<void>? fetchGate;
+
+  int fetchCalls = 0;
+  int setCalls = 0;
+
+  @override
+  Future<Set<int>> fetch(String userId, AnimeId id) async {
+    fetchCalls++;
+    final gate = fetchGate;
+    if (gate != null) await gate.future;
+    final error = fetchError;
+    if (error != null) throw error;
+    return completedEpisodes[userId]?[id] ?? <int>{};
+  }
+
+  @override
+  Future<void> setCompleted(
+    String userId,
+    AnimeId id,
+    int episodeNumber,
+    bool completed,
+  ) async {
+    setCalls++;
+    final gate = writeGate;
+    if (gate != null) await gate.future;
+    final error = writeError;
+    if (error != null) throw error;
+    completedEpisodes
+        .putIfAbsent(userId, () => <AnimeId, Set<int>>{})
+        .putIfAbsent(id, () => <int>{});
+    if (completed) {
+      completedEpisodes[userId]![id]!.add(episodeNumber);
+    } else {
+      completedEpisodes[userId]![id]!.remove(episodeNumber);
+    }
   }
 }
