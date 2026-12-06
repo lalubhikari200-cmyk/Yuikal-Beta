@@ -190,7 +190,7 @@ class AnimeTrailer {
     return RegionRestriction(allowed: allowed, blocked: blocked);
   }
 
-  static List<String>? _listOfStrings(dynamic value) {
+  static List<String> _listOfStrings(dynamic value) {
     if (value is! List) return <String>[];
     final result = <String>[];
     for (final item in value) {
