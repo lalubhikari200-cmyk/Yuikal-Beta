@@ -12,18 +12,17 @@ src = open(path).read()
 is_kts = path.endswith(".kts")
 
 # Find the release build type block.
-# Handle both Groovy DSL ("release {") and Kotlin DSL ("getByName("release") {").
-marker = 'getByName("release")' if is_kts else "release {"
+# Both Groovy DSL ("release {") and Kotlin DSL use plain "release {"
+# inside android {} ... buildTypes {}. The getByName("release") syntax
+# is used elsewhere in Gradle but NOT to define the build type block.
+marker = "release {"
 marker_idx = src.find(marker)
 if marker_idx == -1:
     raise SystemExit(f"could not find a release buildType block in {path} to patch")
 
 # Find the opening brace of the release block.
-if is_kts:
-    open_brace_idx = src.find("{", marker_idx + len(marker))
-else:
-    # Groovy DSL: marker is "release {", brace is at the end of the marker.
-    open_brace_idx = marker_idx + len("release {") - 1
+# For both Groovy and Kotlin DSL, the marker "release {" ends with the brace.
+open_brace_idx = marker_idx + len("release {") - 1
 
 # Use brace-counting to find the matching closing brace of the release block.
 open_count = 1
@@ -47,10 +46,7 @@ already_in_release = (
 if already_in_release:
     print("Release buildType already points at the debug signingConfig - no patch needed")
 else:
-    if is_kts:
-        snippet = chr(10) + '            signingConfig = signingConfigs.getByName("debug")'
-    else:
-        snippet = chr(10) + '            signingConfig signingConfigs.debug'
+    snippet = chr(10) + "            signingConfig signingConfigs.debug"
     # Insert the snippet right after the opening brace of the release block.
     src = src[:open_brace_idx + 1] + snippet + src[open_brace_idx + 1:]
     open(path, "w").write(src)
