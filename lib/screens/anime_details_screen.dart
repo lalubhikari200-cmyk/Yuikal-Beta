@@ -117,7 +117,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
       _progress = widget.episodeProgress!;
       return _progress!;
     }
-    final String? Function() userId = () => supabaseClient?.auth.currentUser?.id;
+    String? userId() => supabaseClient?.auth.currentUser?.id;
     _progress = EpisodeProgressService(
       store: SupabaseEpisodeProgressStore(),
       userId: userId,
