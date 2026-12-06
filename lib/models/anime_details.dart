@@ -154,10 +154,10 @@ class AnimeTrailer {
   factory AnimeTrailer.fromMap(Map<String, dynamic> map) {
     final m = map as Map<String, dynamic>;
 
-    String? youtubeId(m) => m['youtube_id'] is String ? m['youtube_id'] as String : null;
-    String? url(m) => m['url'] is String ? m['url'] as String : null;
-    String? embedUrl(m) => m['embed_url'] is String ? m['embed_url'] as String : null;
-    String? title(m) => m['title'] is String ? m['title'] as String : null;
+    String? youtubeId(m) => m['youtube_id'] is String ? m['youtube_id'] : null;
+    String? url(m) => m['url'] is String ? m['url'] : null;
+    String? embedUrl(m) => m['embed_url'] is String ? m['embed_url'] : null;
+    String? title(m) => m['title'] is String ? m['title'] : null;
 
     return AnimeTrailer(
       youtubeId: youtubeId(m),
@@ -170,8 +170,8 @@ class AnimeTrailer {
       commentCount: AnimeTrailer._int(m['comment_count']),
       // published_at may be a non-standard string or missing entirely
       publishedAt: _parseDateTime(m['published_at']),
-      duration: m['duration'] is String ? m['duration'] as String : null,
-      privacyStatus: m['privacy_status'] is String ? m['privacy_status'] as String : null,
+      duration: m['duration'] is String ? m['duration'] : null,
+      privacyStatus: m['privacy_status'] is String ? m['privacy_status'] : null,
       regionRestriction: _regionRestriction(m['region_restriction']),
       embeddable: _bool(m['embeddable']),
     );
