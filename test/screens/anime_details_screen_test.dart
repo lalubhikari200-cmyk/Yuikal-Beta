@@ -308,7 +308,6 @@ void main() {
 
     testWidgets('tapping trailer thumbnail calls onOpen (launches YouTube)', (tester) async {
       _usePhone(tester);
-      var opened = false;
       final trailer = AnimeTrailer(
         youtubeId: 'abc123def45',
         title: 'Official Trailer',
