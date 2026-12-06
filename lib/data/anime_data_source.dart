@@ -17,7 +17,11 @@ abstract interface class AnimeDataSource {
   Future<List<Anime>> upcoming();
   Future<List<Anime>> recentlyAired();
   Future<List<Anime>> search(String query);
-}
+
+  /// Returns streaming provider links from the data source.
+  /// Implementations may return an empty list if streaming data is not available.
+  Future<List<ExternalLink>> streaming(AnimeId id);
+
 
 /// Optional extra for sources that can return one anime in full.
 ///

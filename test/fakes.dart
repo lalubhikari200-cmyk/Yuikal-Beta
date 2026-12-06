@@ -40,6 +40,10 @@ class FakeSource implements AnimeDataSource {
   Future<List<Anime>> recentlyAired() => _run('recentlyAired');
   @override
   Future<List<Anime>> search(String query) => _run('search:$query');
+  @override
+  Future<List<ExternalLink>> streaming(AnimeId id) async {
+    return <ExternalLink>[];
+  }
 }
 
 /// A source that also supports details. Returns `"Show <id>"` unless overridden.

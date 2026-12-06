@@ -726,20 +726,22 @@ class _StreamingSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (streaming == null || streaming.isEmpty) {
-      return const SizedBox.shrink();
-    }
+    final links = streaming ?? const [];
 
     // Deduplicate by URL, keeping first occurrence
     final seen = <String>{};
     final unique = <ExternalLink>[];
-    for (final link in streaming) {
+    for (final link in links) {
       final url = link.url;
       if (url == null) continue;
       if (!seen.contains(url)) {
         seen.add(url);
         unique.add(link);
       }
+    }
+
+    if (unique.isEmpty) {
+      return const SizedBox.shrink();
     }
 
     return Column(
@@ -775,8 +777,8 @@ class _StreamingCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return InkWell(
-      onTap: () async {
-        await onOpen(link);
+      onTap: () {
+        onOpen?.call(link);
       },
       borderRadius: BorderRadius.circular(12),
       child: Container(
