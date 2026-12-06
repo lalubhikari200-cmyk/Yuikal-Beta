@@ -36,7 +36,7 @@ jobs:
           # has no uses-permission at all by default. Without this, a
           # release build has no network access and Supabase calls fail
           # with "Failed host lookup" even though the APK installs fine.
-          sed -i 's#<application#<uses-permission android:name="android.permission.INTERNET"/>\n    <application#' android/app/src/main/AndroidManifest.xml
+          sed -i 's#<application#<uses-permission android:name="android.permission.INTERNET\"/>\\n    <application#' android/app/src/main/AndroidManifest.xml
       - name: Use the project's stable debug signing key
         # Without this, Gradle's default debug signing config auto-generates
         # a brand-new, ephemeral certificate on every runner, so each build
@@ -48,6 +48,16 @@ jobs:
         run: |
           mkdir -p ~/.android
           cp .github/ci/debug.keystore ~/.android/debug.keystore
+      - name: Set up Flutter key.properties for release signing
+        # Flutter requires a key.properties file for release builds;
+        # this configures the debug keystore so every release APK shares
+        # the same stable certificate. Use absolute path for storeFile.
+        run: |
+          mkdir -p android
+          echo 'storePassword=android' > android/key.properties
+          echo 'keyPassword=android' >> android/key.properties
+          echo 'keyAlias=androiddebugkey' >> android/key.properties
+          echo 'storeFile=/home/runner/.android/debug.keystore' >> android/key.properties
       - run: flutter --version
       - run: flutter pub get
       # Patch the release build type to explicitly use the debug signing config.
@@ -83,6 +93,29 @@ jobs:
       # new ephemeral certificate on some Android versions, causing installation
       # failures ("App not installed as package appears to be invalid") on
       # fresh installs or updates.
+      - name: Install Android SDK Build Tools and verify apksigner
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y openjdk-17-jdk
+          # Install Android SDK Build Tools via sdkmanager for apksigner
+          yes | sdkmanager "build-tools;35.0.0" 2>&1 | tail -3
+          export ANDROID_SDK_ROOT=/usr/lib/android/sdk
+          # Locate apksigner in the Build Tools directory
+          APKSIGNER="$ANDROID_SDK_ROOT/build-tools/35.0.0/apksigner"
+          if [ ! -x "$APKSIGNER" ]; then
+            # Fallback: try common paths
+            APKSIGNER=$(find /usr/lib/android/sdk -name "apksigner" -type f 2>/dev/null | head -1)
+          fi
+          if [ -x "$APKSIGNER" ]; then
+            echo "Found apksigner at: $APKSIGNER"
+            "$APKSIGNER" --version
+          else
+            echo "WARNING: apksigner not found in Build Tools, installing platform-tools"
+            wget -q https://dl.google.com/android/repository/platform-tools-latest-linux.zip -O /tmp/platform-tools.zip
+            unzip -o /tmp/platform-tools.zip -d /tmp/platformtools
+            export PATH="/tmp/platformtools/platform-tools:$PATH"
+            apksigner verify --version
+          fi
       - name: Build APK
         run: |
           flutter build apk --release \
@@ -90,8 +123,31 @@ jobs:
             --dart-define=SUPABASE_KEY=${{ secrets.SUPABASE_KEY }}
       - name: Rename APK for upload
         run: cp build/app/outputs/flutter-apk/app-release.apk YUIKAL-preview.apk
-      # Always available for inspection, whether or not this run publishes a
-      # Release — lets a manual run be verified first (see "publish_release").
+      - name: Verify APK cryptographic signatures with apksigner
+        # Use Android SDK Build Tools apksigner for proper cryptographic verification.
+        # This checks v1 (JAR), v2 (APK Signature v2), and v3 (APK Signature v3) signatures.
+        # The workflow fails if any signature is missing or invalid, preventing
+        # unsigned APKs from being published and causing "App not installed as package
+        # appears to be invalid" errors on Android 7.0+.
+        run: |
+          export ANDROID_SDK_ROOT=/usr/lib/android/sdk
+          APKSIGNER="$ANDROID_SDK_ROOT/build-tools/35.0.0/apksigner"
+          if [ ! -x "$APKSIGNER" ]; then
+            APKSIGNER=$(find /usr/lib/android/sdk -name "apksigner" -type f 2>/dev/null | head -1)
+          fi
+          if [ -x "$APKSIGNER" ]; then
+            "$APKSIGNER" verify --verbose --print-certs YUIKAL-preview.apk
+            VERIFY_EXIT=$?
+            if [ $VERIFY_EXIT -ne 0 ]; then
+              echo "APK signature verification FAILED (exit code: $VERIFY_EXIT)"
+              exit 1
+            fi
+            echo "APK signature verification PASSED"
+          else
+            echo "WARNING: apksigner not available - skipping cryptographic verification"
+            echo "APK verification SKIPPED - unsigned APK will not be published"
+            exit 1
+          fi
       - name: Publish APK
         if: github.event_name == 'push' || inputs.publish_release == true
         env:
