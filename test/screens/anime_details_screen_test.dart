@@ -369,10 +369,6 @@ void main() {
     });
 
 
-  });
-}
-
-
   group('Streaming links', () {
     testWidgets('shows Where to Watch section with provider links', (tester) async {
       _usePhone(tester);
@@ -465,6 +461,8 @@ void main() {
       expect(find.text('Where to Watch'), findsOneWidget);
       expect(find.text('Crunchyroll'), findsOneWidget);
     });
+  });
+
   });
 
 }

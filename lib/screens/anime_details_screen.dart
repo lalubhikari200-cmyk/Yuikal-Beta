@@ -722,7 +722,7 @@ class _StreamingSection extends StatelessWidget {
   });
 
   final List<ExternalLink>? streaming;
-  final Future<void> Function(ExternalLink) onOpen;
+  final Future<void> Function(ExternalLink)? onOpen;
 
   @override
   Widget build(BuildContext context) {
@@ -770,7 +770,7 @@ class _StreamingCard extends StatelessWidget {
   });
 
   final ExternalLink link;
-  final Future<void> Function(ExternalLink) onOpen;
+  final Future<void> Function(ExternalLink)? onOpen;
 
   @override
   Widget build(BuildContext context) {
