@@ -148,30 +148,59 @@ class AnimeTrailer {
   final bool? embeddable;
 
   /// Create an [AnimeTrailer] from a Map (JSON) returned by the Tenrai API.
+  /// Missing or malformed fields are silently treated as null/missing — this
+  /// method must never throw, or it will prevent the rest of the Anime Details
+  /// from loading (intermittent user-visible errors).
   factory AnimeTrailer.fromMap(Map<String, dynamic> map) {
+    final m = map as Map<String, dynamic>;
+
+    String? youtubeId(m) => m['youtube_id'] is String ? m['youtube_id'] as String : null;
+    String? url(m) => m['url'] is String ? m['url'] as String : null;
+    String? embedUrl(m) => m['embed_url'] is String ? m['embed_url'] as String : null;
+    String? title(m) => m['title'] is String ? m['title'] as String : null;
+
     return AnimeTrailer(
-      youtubeId: map['youtube_id'] as String?,
-      url: map['url'] as String?,
-      embedUrl: map['embed_url'] as String?,
-      title: map['title'] as String?,
-      views: _int(map['views']),
-      likes: _int(map['likes']),
-      dislikes: _int(map['dislikes']),
-      commentCount: _int(map['comment_count']),
-      publishedAt: map['published_at'] != null
-          ? DateTime.parse(map['published_at'] as String)
-          : null,
-      duration: map['duration'] as String?,
-      privacyStatus: map['privacy_status'] as String?,
-      regionRestriction: map['region_restriction'] != null
-          ? RegionRestriction(
-              allowed: (map['region_restriction'] as Map<String, dynamic>)['allowed'] as List<String>?,
-              blocked: (map['region_restriction'] as Map<String, dynamic>)['blocked'] as List<String>?,
-            )
-          : null,
-      embeddable: map['embeddable'] as bool?,
+      youtubeId: youtubeId(m),
+      url: url(m),
+      embedUrl: embedUrl(m),
+      title: title(m),
+      views: AnimeTrailer._int(m['views']),
+      likes: AnimeTrailer._int(m['likes']),
+      dislikes: AnimeTrailer._int(m['dislikes']),
+      commentCount: AnimeTrailer._int(m['comment_count']),
+      // published_at may be a non-standard string or missing entirely
+      publishedAt: _parseDateTime(m['published_at']),
+      duration: m['duration'] is String ? m['duration'] as String : null,
+      privacyStatus: m['privacy_status'] is String ? m['privacy_status'] as String : null,
+      regionRestriction: _regionRestriction(m['region_restriction']),
+      embeddable: _bool(m['embeddable']),
     );
   }
+
+  static DateTime? _parseDateTime(dynamic value) {
+    if (value is! String) return null;
+    try { return DateTime.parse(value); } catch (_) { return null; }
+  }
+
+  static RegionRestriction? _regionRestriction(dynamic value) {
+    if (value is! Map<String, dynamic>) return null;
+    final allowed = _listOfStrings(value['allowed']);
+    final blocked = _listOfStrings(value['blocked']);
+    if (allowed.isEmpty && blocked.isEmpty) return null;
+    return RegionRestriction(allowed: allowed, blocked: blocked);
+  }
+
+  static List<String>? _listOfStrings(dynamic value) {
+    if (value is! List) return <String>[];
+    final result = <String>[];
+    for (final item in value) {
+      if (item is String) result.add(item);
+    }
+    return result;
+  }
+
+  static bool? _bool(dynamic value) => value is bool ? value : null;
+
 
   static int? _int(dynamic value) => value is int ? value : null;
 }

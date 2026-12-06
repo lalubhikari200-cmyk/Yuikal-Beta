@@ -7,6 +7,7 @@ import 'package:yuikal/data/anime_exception.dart';
 import 'package:yuikal/data/anime_repository.dart';
 import 'package:yuikal/data/tenrai/tenrai_data_source.dart';
 import 'package:yuikal/models/anime.dart';
+import 'package:yuikal/models/anime_details.dart';
 
 import '../fakes.dart';
 
@@ -278,6 +279,142 @@ void main() {
             'rating': 'R+ - Mild Nudity',
           }))).details(_id);
       expect(details.title, 'Cowboy Bebop');
+    });
+  });
+
+  group('AnimeTrailer.fromMap', () {
+    test('valid trailer JSON creates AnimeTrailer with all fields', () async {
+      final trailer = AnimeTrailer.fromMap({
+        'youtube_id': 'abc123def45',
+        'url': 'https://www.youtube.com/watch?v=abc123def45',
+        'embed_url': 'https://www.youtube.com/embed/abc123def45',
+        'title': 'Official Trailer',
+        'views': 12345,
+        'likes': 4321,
+        'dislikes': 123,
+        'comment_count': 56,
+        'published_at': '2024-01-15T10:30:00Z',
+        'duration': 'PT4M13S',
+        'privacy_status': 'public',
+        'region_restriction': {
+          'allowed': ['US', 'CA'],
+          'blocked': ['CN'],
+        },
+        'embeddable': true,
+      });
+
+      expect(trailer.youtubeId, 'abc123def45');
+      expect(trailer.url, 'https://www.youtube.com/watch?v=abc123def45');
+      expect(trailer.embedUrl, 'https://www.youtube.com/embed/abc123def45');
+      expect(trailer.title, 'Official Trailer');
+      expect(trailer.views, 12345);
+      expect(trailer.likes, 4321);
+      expect(trailer.dislikes, 123);
+      expect(trailer.commentCount, 56);
+      expect(trailer.duration, 'PT4M13S');
+      expect(trailer.privacyStatus, 'public');
+      expect(trailer.regionRestriction?.allowed, ['US', 'CA']);
+      expect(trailer.regionRestriction?.blocked, ['CN']);
+      expect(trailer.embeddable, true);
+    });
+
+    test('youtube_id with unexpected type (integer) returns null', () async {
+      final trailer = AnimeTrailer.fromMap({
+        'youtube_id': 12345,
+        'url': 'https://www.youtube.com/watch?v=abc',
+        'title': 'Test',
+        'views': 100,
+      });
+
+      expect(trailer.youtubeId, isNull);
+      expect(trailer.url, 'https://www.youtube.com/watch?v=abc');
+      expect(trailer.title, 'Test');
+      expect(trailer.views, 100);
+    });
+
+    test('published_at with invalid string returns null', () async {
+      final trailer = AnimeTrailer.fromMap({
+        'youtube_id': 'abc123',
+        'published_at': 'not-a-date',
+        'url': 'https://www.youtube.com/watch?v=abc',
+        'title': 'Test',
+        'views': 100,
+      });
+
+      expect(trailer.youtubeId, 'abc123');
+      expect(trailer.publishedAt, isNull);
+    });
+
+    test('published_at missing returns null', () async {
+      final trailer = AnimeTrailer.fromMap({
+        'youtube_id': 'abc123',
+        'url': 'https://www.youtube.com/watch?v=abc',
+        'title': 'Test',
+        'views': 100,
+      });
+
+      expect(trailer.youtubeId, 'abc123');
+      expect(trailer.publishedAt, isNull);
+    });
+
+    test('region_restriction with non-Map returns null', () async {
+      final trailer = AnimeTrailer.fromMap({
+        'youtube_id': 'abc123',
+        'region_restriction': 'not-a-map',
+        'url': 'https://www.youtube.com/watch?v=abc',
+        'title': 'Test',
+        'views': 100,
+      });
+
+      expect(trailer.regionRestriction, isNull);
+    });
+
+    test('region_restriction with missing allowed/blocked returns null', () async {
+      final trailer = AnimeTrailer.fromMap({
+        'youtube_id': 'abc123',
+        'region_restriction': {
+          'allowed': [],
+          'blocked': [],
+        },
+        'url': 'https://www.youtube.com/watch?v=abc',
+        'title': 'Test',
+        'views': 100,
+      });
+
+      expect(trailer.regionRestriction, isNull);
+    });
+
+    test('embeddable with unexpected type returns null', () async {
+      final trailer = AnimeTrailer.fromMap({
+        'youtube_id': 'abc123',
+        'embeddable': 'yes',
+        'url': 'https://www.youtube.com/watch?v=abc',
+        'title': 'Test',
+        'views': 100,
+      });
+
+      expect(trailer.embeddable, isNull);
+    });
+
+    test('missing optional fields all return null', () async {
+      final trailer = AnimeTrailer.fromMap({
+        'youtube_id': 'abc123',
+        'url': 'https://www.youtube.com/watch?v=abc',
+        'title': 'Test',
+      });
+
+      expect(trailer.youtubeId, 'abc123');
+      expect(trailer.url, 'https://www.youtube.com/watch?v=abc');
+      expect(trailer.title, 'Test');
+      expect(trailer.views, isNull);
+      expect(trailer.likes, isNull);
+      expect(trailer.dislikes, isNull);
+      expect(trailer.commentCount, isNull);
+      expect(trailer.publishedAt, isNull);
+      expect(trailer.duration, isNull);
+      expect(trailer.privacyStatus, isNull);
+      expect(trailer.regionRestriction, isNull);
+      expect(trailer.embeddable, isNull);
     });
   });
 
