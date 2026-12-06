@@ -371,3 +371,100 @@ void main() {
 
   });
 }
+
+
+  group('Streaming links', () {
+    testWidgets('shows Where to Watch section with provider links', (tester) async {
+      _usePhone(tester);
+      final repository = AnimeRepository([
+        DetailsFake(
+          (request) => [anime(1, 'Show 1')],
+          onDetails: (id) async => AnimeDetails(
+            id: id,
+            title: 'Show 1',
+            streaming: [
+              const ExternalLink(name: 'Crunchyroll', url: 'https://crunchyroll.com'),
+              const ExternalLink(name: 'Netflix', url: 'https://netflix.com'),
+            ],
+          ),
+        ),
+      ]);
+
+      await tester.pumpWidget(MaterialApp(
+        home: AnimeDetailsScreen(repository: repository, anime: anime(1, 'Show 1')),
+      ));
+      await _settle(tester);
+
+      expect(find.text('Where to Watch'), findsOneWidget);
+      expect(find.text('Crunchyroll'), findsOneWidget);
+      expect(find.text('Netflix'), findsOneWidget);
+    });
+
+    testWidgets('shows empty state when no streaming links', (tester) async {
+      _usePhone(tester);
+      final repository = AnimeRepository([
+        DetailsFake(
+          (request) => [anime(1, 'Show 1')],
+          onDetails: (id) async => AnimeDetails(
+            id: id,
+            title: 'Show 1',
+            streaming: [],
+          ),
+        ),
+      ]);
+
+      await tester.pumpWidget(MaterialApp(
+        home: AnimeDetailsScreen(repository: repository, anime: anime(1, 'Show 1')),
+      ));
+      await _settle(tester);
+
+      expect(find.text('Where to Watch'), findsNothing);
+    });
+
+    testWidgets('shows empty state when streaming is null', (tester) async {
+      _usePhone(tester);
+      final repository = AnimeRepository([
+        DetailsFake(
+          (request) => [anime(1, 'Show 1')],
+          onDetails: (id) async => AnimeDetails(
+            id: id,
+            title: 'Show 1',
+          ),
+        ),
+      ]);
+
+      await tester.pumpWidget(MaterialApp(
+        home: AnimeDetailsScreen(repository: repository, anime: anime(1, 'Show 1')),
+      ));
+      await _settle(tester);
+
+      expect(find.text('Where to Watch'), findsNothing);
+    });
+
+    testWidgets('deduplicates identical provider links', (tester) async {
+      _usePhone(tester);
+      final repository = AnimeRepository([
+        DetailsFake(
+          (request) => [anime(1, 'Show 1')],
+          onDetails: (id) async => AnimeDetails(
+            id: id,
+            title: 'Show 1',
+            streaming: [
+              const ExternalLink(name: 'Crunchyroll', url: 'https://crunchyroll.com'),
+              const ExternalLink(name: 'Crunchyroll', url: 'https://crunchyroll.com'),
+            ],
+          ),
+        ),
+      ]);
+
+      await tester.pumpWidget(MaterialApp(
+        home: AnimeDetailsScreen(repository: repository, anime: anime(1, 'Show 1')),
+      ));
+      await _settle(tester);
+
+      expect(find.text('Where to Watch'), findsOneWidget);
+      expect(find.text('Crunchyroll'), findsOneWidget);
+    });
+  });
+
+}

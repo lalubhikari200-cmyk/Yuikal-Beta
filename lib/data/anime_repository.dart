@@ -73,6 +73,26 @@ class AnimeRepository {
         );
   }
 
+  /// Streaming provider links from the configured source.
+  Future<List<ExternalLink>> streaming(AnimeId id) async {
+    for (final source in _sources) {
+      try {
+        if (source is AnimeDetailsSource) {
+          return await source.streaming(id);
+        }
+      } on AnimeException catch (error) {
+        // unsupported is less useful; continue to next source or rethrow
+        rethrow;
+      } catch (_) {
+        // ignore; fall through
+      }
+    }
+    throw const AnimeException(
+      AnimeErrorKind.unsupported,
+      'Streaming links are not available.',
+    );
+  }
+
   Future<List<Anime>> _load(
     String key,
     Future<List<Anime>> Function(AnimeDataSource source) request, {

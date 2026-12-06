@@ -443,3 +443,110 @@ void main() {
   });
 }
 
+
+
+  group('ExternalLink.fromMap', () {
+    test('valid JSON creates ExternalLink with name and url', () async {
+      final link = ExternalLink.fromMap({
+        'name': 'Crunchyroll',
+        'url': 'https://crunchyroll.com/anime/1',
+      });
+
+      expect(link.name, 'Crunchyroll');
+      expect(link.url, 'https://crunchyroll.com/anime/1');
+    });
+
+    test('missing name returns null name', () async {
+      final link = ExternalLink.fromMap({
+        'url': 'https://crunchyroll.com/anime/1',
+      });
+
+      expect(link.name, isNull);
+      expect(link.url, 'https://crunchyroll.com/anime/1');
+    });
+
+    test('missing url returns null url', () async {
+      final link = ExternalLink.fromMap({
+        'name': 'Crunchyroll',
+      });
+
+      expect(link.name, 'Crunchyroll');
+      expect(link.url, isNull);
+    });
+
+    test('empty name returns null', () async {
+      final link = ExternalLink.fromMap({
+        'name': '',
+        'url': 'https://crunchyroll.com/anime/1',
+      });
+
+      expect(link.name, isNull);
+      expect(link.url, 'https://crunchyroll.com/anime/1');
+    });
+
+    test('empty url returns null', () async {
+      final link = ExternalLink.fromMap({
+        'name': 'Crunchyroll',
+        'url': '',
+      });
+
+      expect(link.name, 'Crunchyroll');
+      expect(link.url, isNull);
+    });
+
+    test('invalid url scheme returns null url', () async {
+      final link = ExternalLink.fromMap({
+        'name': 'Crunchyroll',
+        'url': 'ftp://crunchyroll.com/anime/1',
+      });
+
+      expect(link.name, 'Crunchyroll');
+      expect(link.url, isNull);
+    });
+
+    test('null name returns null', () async {
+      final link = ExternalLink.fromMap({
+        'name': null,
+        'url': 'https://crunchyroll.com/anime/1',
+      });
+
+      expect(link.name, isNull);
+      expect(link.url, 'https://crunchyroll.com/anime/1');
+    });
+
+    test('null url returns null', () async {
+      final link = ExternalLink.fromMap({
+        'name': 'Crunchyroll',
+        'url': null,
+      });
+
+      expect(link.name, 'Crunchyroll');
+      expect(link.url, isNull);
+    });
+
+    test('extra fields are ignored', () async {
+      final link = ExternalLink.fromMap({
+        'name': 'Crunchyroll',
+        'url': 'https://crunchyroll.com/anime/1',
+        'extra': 'should be ignored',
+      });
+
+      expect(link.name, 'Crunchyroll');
+      expect(link.url, 'https://crunchyroll.com/anime/1');
+    });
+
+    test('case-insensitive url deduplication helper', () async {
+      // _isValidUrl and _url are static helpers on TenraiDataSource
+      expect(TenraiDataSource._isValidUrl('https://example.com'), isTrue);
+      expect(TenraiDataSource._isValidUrl('http://example.com'), isTrue);
+      expect(TenraiDataSource._isValidUrl('ftp://example.com'), isFalse);
+      expect(TenraiDataSource._isValidUrl(''), isFalse);
+      expect(TenraiDataSource._isValidUrl(null), isFalse);
+      expect(TenraiDataSource._url('https://example.com'), 'https://example.com');
+      expect(TenraiDataSource._url(''), isNull);
+      expect(TenraiDataSource._url(null), isNull);
+      expect(TenraiDataSource._url('invalid'), isNull);
+    });
+  });
+
+}

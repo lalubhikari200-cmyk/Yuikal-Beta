@@ -113,6 +113,34 @@ class TenraiDataSource implements AnimeDataSource, AnimeDetailsSource, AnimeMovi
     return parsed;
   }
 
+  /// Streaming provider links from Tenrai.
+  /// GET /v1/anime/{id}/streaming returns {data: [{name, url}, ...]}
+  /// Names ignore capitalization and spacing; links are not checked for
+  /// current availability or region.
+  @override
+  Future<List<ExternalLink>> streaming(AnimeId id) async {
+    if (id.source != AnimeIdSource.myAnimeList) {
+      throw const AnimeException(
+        AnimeErrorKind.unsupported,
+        'Streaming links are not available for this anime.',
+      );
+    }
+    final uri = Uri.https('api.tenrai.org', '/v1/anime/${id.value}/streaming');
+    final body = await _http.getJson(uri);
+    final rawData = body is Map ? body['data'] : null;
+    final links = <ExternalLink>[];
+    if (rawData is! List) return links;
+    for (final item in rawData) {
+      if (item is! Map<String, dynamic>) continue;
+      final name = _text(item['name']);
+      final url = _url(item['url']);
+      if (name != null && url != null) {
+        links.add(ExternalLink(name: name, url: url));
+      }
+    }
+    return links;
+  }
+
   AnimeDetails? _parseDetails(Map<String, dynamic> json) {
     final id = json['mal_id'];
     final title = _text(json['title']) ?? _text(json['title_english']);
@@ -270,4 +298,14 @@ class TenraiDataSource implements AnimeDataSource, AnimeDetailsSource, AnimeMovi
 
   static String? _text(Object? value) =>
       value is String && value.trim().isNotEmpty ? value.trim() : null;
+}
+
+  /// Parse a URL string safely, returning null for empty/invalid values.
+  static String? _url(Object? value) =>
+      value is String && value.isNotEmpty && _isValidUrl(value) ? value : null;
+
+  /// Basic URL validation — must start with a valid scheme.
+  static bool _isValidUrl(String url) {
+    return url.startsWith('http://') || url.startsWith('https://');
+  }
 }

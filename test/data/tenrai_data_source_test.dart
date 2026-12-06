@@ -149,3 +149,106 @@ void main() {
     }
   });
 }
+
+
+  group('streaming()', () {
+    test('parses valid streaming response with provider links', () async {
+      late Uri asked;
+      final result = await source((request) async {
+        asked = request.url;
+        return http.Response.bytes(
+          utf8.encode(jsonEncode({
+            'data': [
+              {'name': 'Crunchyroll', 'url': 'https://crunchyroll.com/anime/1'},
+              {'name': 'Netflix', 'url': 'https://netflix.com/anime/1'},
+              {'name': 'HIDIVE', 'url': 'https://hidive.com/anime/1'},
+            ]
+          })), 200,
+        );
+      }).streaming(const AnimeId(AnimeIdSource.myAnimeList, 1));
+
+      expect(asked.host, 'api.tenrai.org');
+      expect(asked.path, '/v1/anime/1');
+      expect(result, hasLength(3));
+      expect(result[0].name, 'Crunchyroll');
+      expect(result[0].url, 'https://crunchyroll.com/anime/1');
+      expect(result[1].name, 'Netflix');
+      expect(result[1].url, 'https://netflix.com/anime/1');
+      expect(result[2].name, 'HIDIVE');
+      expect(result[2].url, 'https://hidive.com/anime/1');
+    });
+
+    test('handles empty data list', () async {
+      late Uri asked;
+      final result = await source((request) async {
+        asked = request.url;
+        return http.Response.bytes(
+          utf8.encode(jsonEncode({'data': []})), 200,
+        );
+      }).streaming(const AnimeId(AnimeIdSource.myAnimeList, 1));
+
+      expect(asked.host, 'api.tenrai.org');
+      expect(asked.path, '/v1/anime/1');
+      expect(result, isEmpty);
+    });
+
+    test('handles malformed response without data field', () async {
+      late Uri asked;
+      final result = await source((request) async {
+        asked = request.url;
+        return http.Response.bytes(
+          utf8.encode(jsonEncode({'something': 'else'}))), 200,
+        );
+      }).streaming(const AnimeId(AnimeIdSource.myAnimeList, 1));
+
+      expect(asked.host, 'api.tenrai.org');
+      expect(asked.path, '/v1/anime/1');
+      expect(result, isNull);
+    });
+
+    test('handles null name fields gracefully', () async {
+      late Uri asked;
+      final result = await source((request) async {
+        asked = request.url;
+        return http.Response.bytes(
+          utf8.encode(jsonEncode({
+            'data': [
+              {'name': null, 'url': 'https://crunchyroll.com/anime/1'},
+              {'name': '', 'url': 'https://netflix.com/anime/1'},
+            ]
+          })), 200,
+        );
+      }).streaming(const AnimeId(AnimeIdSource.myAnimeList, 1));
+
+      expect(asked.host, 'api.tenrai.org');
+      expect(asked.path, '/v1/anime/1');
+      expect(result, hasLength(2));
+      expect(result[0].name, isNull);
+      expect(result[0].url, 'https://crunchyroll.com/anime/1');
+      expect(result[1].name, isNull);
+      expect(result[1].url, 'https://netflix.com/anime/1');
+    });
+
+    test('handles malformed URL fields gracefully', () async {
+      late Uri asked;
+      final result = await source((request) async {
+        asked = request.url;
+        return http.Response.bytes(
+          utf8.encode(jsonEncode({
+            'data': [
+              {'name': 'Crunchyroll', 'url': 'ftp://bad.url'},
+              {'name': 'Netflix', 'url': 'https://good.url'},
+            ]
+          })), 200,
+        );
+      }).streaming(const AnimeId(AnimeIdSource.myAnimeList, 1));
+
+      expect(asked.host, 'api.tenrai.org');
+      expect(asked.path, '/v1/anime/1');
+      expect(result, hasLength(2));
+      expect(result[0].url, isNull); // invalid scheme
+      expect(result[1].url, 'https://good.url');
+    });
+  });
+
+}

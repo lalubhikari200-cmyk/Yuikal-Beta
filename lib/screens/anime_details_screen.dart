@@ -57,6 +57,7 @@ class AnimeDetailsScreen extends StatefulWidget {
 
 class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
   late Future<AnimeDetails> _future;
+  late Future<List<ExternalLink>> _streamingFuture;
   EpisodeProgressService? _progress;
 
   WatchlistService get _watchlist => widget.watchlist ?? watchlistService;
@@ -92,7 +93,39 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
     }
   }
 
-  Future<AnimeDetails> _load() => widget.repository.details(widget.anime.id);
+  Future<AnimeDetails> _load() async {
+    final details = await widget.repository.details(widget.anime.id);
+    final streaming = await widget.repository.streaming(widget.anime.id);
+    return AnimeDetails(
+      id: details.id,
+      title: details.title,
+      titleJapanese: details.titleJapanese,
+      alternativeTitles: details.alternativeTitles,
+      imageUrl: details.imageUrl,
+      synopsis: details.synopsis,
+      background: details.background,
+      type: details.type,
+      status: details.status,
+      episodes: details.episodes,
+      score: details.score,
+      scoredBy: details.scoredBy,
+      rank: details.rank,
+      popularity: details.popularity,
+      members: details.members,
+      ageRating: details.ageRating,
+      source: details.source,
+      duration: details.duration,
+      aired: details.aired,
+      season: details.season,
+      year: details.year,
+      broadcast: details.broadcast,
+      genres: details.genres,
+      themes: details.themes,
+      studios: details.studios,
+      trailer: details.trailer,
+      streaming: streaming,
+    );
+  }
 
   void _retry() {
     setState(() {
@@ -104,6 +137,18 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
   Future<void> _openTrailer(AnimeTrailer? trailer) async {
     if (trailer == null || trailer.youtubeId == null) return;
     final url = 'https://www.youtube.com/watch?v=${trailer.youtubeId}';
+    if (!await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication)) {
+      // Fallback: could not launch; silently ignore or show a brief hint.
+      return;
+    }
+  }
+
+  /// Opens a streaming provider URL in the browser.
+  Future<void> _openStreaming(ExternalLink link) async {
+    final url = link.url;
+    if (!url.startsWith('http://') && !url.startsWith('https://')) {
+      return;
+    }
     if (!await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication)) {
       // Fallback: could not launch; silently ignore or show a brief hint.
       return;
@@ -166,6 +211,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
             onToggleWatchlist: _toggleWatchlist,
             onTrailer: _openTrailer,
             progress: progress,
+            streaming: snapshot.data!.streaming,
           );
         },
       ),
@@ -182,6 +228,7 @@ class _DetailsBody extends StatelessWidget {
     required this.onToggleWatchlist,
     required this.onTrailer,
     this.progress, // optional EpisodeProgressService
+    this.streaming, // optional List<ExternalLink>
   });
 
   final AnimeDetails details;
@@ -191,6 +238,7 @@ class _DetailsBody extends StatelessWidget {
   final VoidCallback onToggleWatchlist;
   final Future<void> Function(AnimeTrailer?) onTrailer;
   final EpisodeProgressService? progress;
+  final List<ExternalLink>? streaming;
 
   @override
   Widget build(BuildContext context) {
@@ -237,6 +285,7 @@ class _DetailsBody extends StatelessWidget {
                 _Chips(title: 'Themes', items: details.themes),
                 _Chips(title: 'Studios', items: details.studios),
                 _TrailerSection(trailer: details.trailer, onOpen: onTrailer),
+                _StreamingSection(streaming: streaming, onOpen: _openStreaming),
                 _InfoCard(details: details),
               ],
             ),
@@ -661,8 +710,110 @@ class _TrailerSection extends StatelessWidget {
   }
 }
 
-/// YouTube thumbnail widget with loading placeholder and error fallback.
-class _YouTubeThumbnail extends StatelessWidget {
+/// A section showing streaming provider links from Tenrai.
+/// Provider names are clickable cards that open the streaming URL.
+class _StreamingSection extends StatelessWidget {
+  const _StreamingSection({
+    required this.streaming,
+    required this.onOpen,
+  });
+
+  final List<ExternalLink>? streaming;
+  final Future<void> Function(ExternalLink) onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    if (streaming == null || streaming.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    // Deduplicate by URL, keeping first occurrence
+    final seen = <String>{};
+    final unique = <ExternalLink>[];
+    for (final link in streaming) {
+      if (!seen.contains(link.url)) {
+        seen.add(link.url);
+        unique.add(link);
+      }
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _SectionTitle('Where to Watch'),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final link in unique)
+              _StreamingCard(
+                name: link.name,
+                url: link.url,
+                onOpen: onOpen,
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// A clickable card for a streaming provider link.
+class _StreamingCard extends StatelessWidget {
+  const _StreamingCard({
+    required this.name,
+    required this.url,
+    required this.onOpen,
+  });
+
+  final String name;
+  final String url;
+  final Future<void> Function(ExternalLink) onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: () async {
+        final success = await launchUrl(
+          Uri.parse(url),
+          mode: LaunchMode.externalApplication,
+        );
+        if (!success) {
+          // Silently ignore launch failure
+          return;
+        }
+      },
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(
+          color: AppColors.navPill,
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              name,
+              style: const TextStyle(
+                fontSize: 12,
+                color: AppColors.lavender,
+              ),
+            ),
+            const SizedBox(width: 4),
+            const Icon(
+              Icons.open_in_new,
+              size: 16,
+              color: AppColors.mutedText,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// YouTube thumbnail widget with loading placeholder and error fallback. extends StatelessWidget {
   const _YouTubeThumbnail({
     required this.youtubeId,
     required this.fallbackTitle,

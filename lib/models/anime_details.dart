@@ -88,6 +88,10 @@ class AnimeDetails {
   /// YouTube trailer information from the Tenrai API.
   /// Can contain a youtubeId, url, embedUrl, title, views, etc.
   final AnimeTrailer? trailer;
+
+/// Streaming provider links from the Tenrai API.
+  /// Each link has a provider name and a streaming URL.
+  final List<ExternalLink>? streaming;
 }
 
 /// YouTube trailer information returned by the Tenrai API.
@@ -203,6 +207,36 @@ class AnimeTrailer {
 
 
   static int? _int(dynamic value) => value is int ? value : null;
+}
+
+/// A streaming provider link from the Tenrai API.
+/// Contains the provider name and a streaming URL.
+class ExternalLink {
+  const ExternalLink({
+    required this.name,
+    required this.url,
+  });
+
+  /// Provider name (e.g. "Crunchyroll", "Netflix", "HIDIVE").
+  final String name;
+
+  /// Streaming URL for the provider.
+  final String url;
+
+  factory ExternalLink.fromMap(Map<String, dynamic> map) {
+    final m = map;
+    return ExternalLink(
+      name: m['name'] is String ? m['name'] : null,
+      url: _url(m['url']),
+    );
+  }
+
+  static String? _url(Object? value) =>
+      value is String && value.isNotEmpty && _isValidUrl(value) ? value : null;
+
+  static bool _isValidUrl(String url) {
+    return url.startsWith('http://') || url.startsWith('https://');
+  }
 }
 
 /// Region restriction for YouTube videos.
