@@ -290,7 +290,7 @@ void main() {
       await _settle(tester);
 
       // Should show episode 1 now watched
-      expect(find.text('1 / 12 episodes'), findsOneWidget);
+      expect(find.text('1 / 12 episodes · 8%'), findsOneWidget);
 
       // Toggle episode 1 off (optimistic rollback)
       await tester.tap(find.byType(Checkbox).first);
