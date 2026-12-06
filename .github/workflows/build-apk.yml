@@ -93,29 +93,82 @@ jobs:
       # new ephemeral certificate on some Android versions, causing installation
       # failures ("App not installed as package appears to be invalid") on
       # fresh installs or updates.
-      - name: Install Android SDK Build Tools and verify apksigner
+      - name: Install Android SDK Build Tools and locate apksigner
         run: |
-          sudo apt-get update
-          sudo apt-get install -y openjdk-17-jdk
-          # Install Android SDK Build Tools via sdkmanager for apksigner
-          yes | sdkmanager "build-tools;35.0.0" 2>&1 | tail -3
-          export ANDROID_SDK_ROOT=/usr/lib/android/sdk
-          # Locate apksigner in the Build Tools directory
-          APKSIGNER="$ANDROID_SDK_ROOT/build-tools/35.0.0/apksigner"
+          # Determine Android SDK root
+          SDK_ROOT=""
+          for candidate in "${ANDROID_SDK_ROOT:-}" "${ANDROID_HOME:-}" "/usr/lib/android/sdk" "/opt/android/sdk" "$HOME/Android/Sdk" "$HOME/android-sdk"; do
+            if [ -d "$candidate" ]; then
+              SDK_ROOT="$candidate"
+              break
+            fi
+          done
+
+          # If no SDK found, download Android command-line tools
+          if [ -z "$SDK_ROOT" ]; then
+            echo "Android SDK not found, downloading command-line tools..."
+            mkdir -p /opt/android/sdk
+            SDK_ROOT="/opt/android/sdk"
+            wget -q https://dl.google.com/android/repository/commandlinetools-linux-11091848_latest.zip -O /tmp/cmdline-tools.zip
+            unzip -q /tmp/cmdline-tools.zip -d "$SDK_ROOT"
+            mkdir -p "$SDK_ROOT/cmdline-tools/latest"
+            mv "$SDK_ROOT/tools"/* "$SDK_ROOT/cmdline-tools/latest/" 2>/dev/null || true
+          fi
+
+          echo "Android SDK root: $SDK_ROOT"
+          export ANDROID_SDK_ROOT="$SDK_ROOT"
+          export ANDROID_HOME="$SDK_ROOT"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> $GITHUB_ENV
+          echo "ANDROID_HOME=$SDK_ROOT" >> $GITHUB_ENV
+
+          # Locate sdkmanager
+          SDKMANAGER=""
+          for path in "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "$SDK_ROOT/cmdline-tools/bin/sdkmanager" "$SDK_ROOT/tools/bin/sdkmanager"; do
+            if [ -x "$path" ]; then
+              SDKMANAGER="$path"
+              break
+            fi
+          done
+
+          # If sdkmanager not found, search recursively
+          if [ -z "$SDKMANAGER" ]; then
+            SDKMANAGER=$(find "$SDK_ROOT" -name "sdkmanager" -type f 2>/dev/null | head -1)
+          fi
+
+          # If still not found, download command-line tools
+          if [ -z "$SDKMANAGER" ] || [ ! -x "$SDKMANAGER" ]; then
+            echo "sdkmanager not found, downloading command-line tools..."
+            wget -q https://dl.google.com/android/repository/commandlinetools-linux-11091848_latest.zip -O /tmp/cmdline-tools.zip
+            unzip -q -o /tmp/cmdline-tools.zip -d "$SDK_ROOT"
+            mkdir -p "$SDK_ROOT/cmdline-tools/latest"
+            mv "$SDK_ROOT/tools"/* "$SDK_ROOT/cmdline-tools/latest/" 2>/dev/null || true
+            SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          fi
+
+          if [ ! -x "$SDKMANAGER" ]; then
+            echo "ERROR: sdkmanager not found at $SDKMANAGER"
+            exit 1
+          fi
+          echo "Found sdkmanager at: $SDKMANAGER"
+
+          # Accept licenses and install build-tools
+          yes | "$SDKMANAGER" --licenses 2>&1 | tail -5
+          "$SDKMANAGER" "build-tools;35.0.0" 2>&1 | tail -5
+
+          # Locate apksigner in the installed Build-Tools directory
+          APKSIGNER="$SDK_ROOT/build-tools/35.0.0/apksigner"
           if [ ! -x "$APKSIGNER" ]; then
-            # Fallback: try common paths
-            APKSIGNER=$(find /usr/lib/android/sdk -name "apksigner" -type f 2>/dev/null | head -1)
+            APKSIGNER=$(find "$SDK_ROOT/build-tools" -name "apksigner" -type f 2>/dev/null | head -1)
           fi
-          if [ -x "$APKSIGNER" ]; then
-            echo "Found apksigner at: $APKSIGNER"
-            "$APKSIGNER" --version
-          else
-            echo "WARNING: apksigner not found in Build Tools, installing platform-tools"
-            wget -q https://dl.google.com/android/repository/platform-tools-latest-linux.zip -O /tmp/platform-tools.zip
-            unzip -o /tmp/platform-tools.zip -d /tmp/platformtools
-            export PATH="/tmp/platformtools/platform-tools:$PATH"
-            apksigner verify --version
+
+          if [ ! -x "$APKSIGNER" ]; then
+            echo "ERROR: apksigner not found in Build-Tools directory"
+            exit 1
           fi
+
+          echo "Found apksigner at: $APKSIGNER"
+          "$APKSIGNER" --version
+          echo "APKSIGNER=$APKSIGNER" >> $GITHUB_ENV
       - name: Build APK
         run: |
           flutter build apk --release \
@@ -130,10 +183,9 @@ jobs:
         # unsigned APKs from being published and causing "App not installed as package
         # appears to be invalid" errors on Android 7.0+.
         run: |
-          export ANDROID_SDK_ROOT=/usr/lib/android/sdk
-          APKSIGNER="$ANDROID_SDK_ROOT/build-tools/35.0.0/apksigner"
-          if [ ! -x "$APKSIGNER" ]; then
-            APKSIGNER=$(find /usr/lib/android/sdk -name "apksigner" -type f 2>/dev/null | head -1)
+          APKSIGNER="$APKSIGNER"
+          if [ -z "$APKSIGNER" ] || [ ! -x "$APKSIGNER" ]; then
+            APKSIGNER=$(find "${ANDROID_SDK_ROOT:-/usr/lib/android/sdk}" -name "apksigner" -type f 2>/dev/null | head -1)
           fi
           if [ -x "$APKSIGNER" ]; then
             "$APKSIGNER" verify --verbose --print-certs YUIKAL-preview.apk
@@ -144,8 +196,7 @@ jobs:
             fi
             echo "APK signature verification PASSED"
           else
-            echo "WARNING: apksigner not available - skipping cryptographic verification"
-            echo "APK verification SKIPPED - unsigned APK will not be published"
+            echo "ERROR: apksigner not available - cannot verify APK"
             exit 1
           fi
       - name: Publish APK
