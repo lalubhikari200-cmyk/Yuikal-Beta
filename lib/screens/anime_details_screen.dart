@@ -56,7 +56,7 @@ class AnimeDetailsScreen extends StatefulWidget {
 
 class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
   late Future<AnimeDetails> _future;
-  late EpisodeProgressService _progress;
+  EpisodeProgressService? _progress;
 
   WatchlistService get _watchlist => widget.watchlist ?? watchlistService;
 
@@ -110,9 +110,11 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
   }
 
   EpisodeProgressService _progressFor(AnimeDetails details) {
+    // Reuse the already-created service on subsequent rebuilds.
+    if (_progress != null) return _progress!;
     if (widget.episodeProgress != null) {
       _progress = widget.episodeProgress!;
-      return _progress;
+      return _progress!;
     }
     final userId = () => supabaseClient?.auth.currentUser?.id;
     _progress = EpisodeProgressService(
@@ -121,7 +123,7 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
       animeId: widget.anime.id,
       totalEpisodes: details.episodes,
     );
-    return _progress;
+    return _progress!;
   }
 
   @override
