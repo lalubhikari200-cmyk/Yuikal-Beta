@@ -4,6 +4,7 @@ import '../data/anime_repository.dart';
 import '../data/supabase/watchlist_service.dart';
 import '../models/anime.dart';
 import '../theme.dart';
+
 import 'anime_details_screen.dart';
 import '../widgets/anime_row.dart';
 import '../widgets/anime_section.dart';
@@ -86,6 +87,18 @@ class HomeScreen extends StatelessWidget {
                 subtitle: (anime) => anime.releaseAndGenre,
                 onOpen: open,
                 subtitleColor: AppColors.upcoming,
+              ),
+            ),
+            sectionGap,
+            const SectionTitle('Movies'),
+            titleGap,
+            AnimeSection(
+              load: repository.movies,
+              height: 235,
+              builder: (items) => TrendingBanner(
+                items: items,
+                onOpen: open,
+                watchlist: watchlist,
               ),
             ),
             sectionGap,
