@@ -71,11 +71,11 @@ void main() {
         : throw const AnimeException(AnimeErrorKind.network, 'offline'));
     await tester.pumpWidget(YuikalApp(repository: AnimeRepository([source])));
     await settle(tester);
-    expect(find.text('Try again'), findsNWidgets(6));
+    expect(find.text('Try again'), findsNWidgets(5));
 
     online = true;
     await tester.tap(find.text('Try again').first);
     await settle(tester);
-    expect(find.text('Try again'), findsNWidgets(5));
+    expect(find.text('Try again'), findsNWidgets(4));
   });
 }

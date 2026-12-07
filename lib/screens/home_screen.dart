@@ -6,6 +6,7 @@ import '../models/anime.dart';
 import '../theme.dart';
 
 import 'anime_details_screen.dart';
+import 'section_list_screen.dart';
 import '../widgets/anime_row.dart';
 import '../widgets/anime_section.dart';
 import '../widgets/home_header.dart';
@@ -38,6 +39,20 @@ class HomeScreen extends StatelessWidget {
           watchlist: watchlist,
         );
 
+      void navigateToSectionList(String title, Future<List<Anime>> Function() loadFn) {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) => SectionListScreen(
+              title: title,
+              repository: repository,
+              load: loadFn,
+              watchlist: watchlist,
+            ),
+          ),
+        );
+      }
+
     // SingleChildScrollView keeps every section alive, so the banner page and
     // watchlist button do not reset while scrolling.
     return SafeArea(
@@ -53,7 +68,10 @@ class HomeScreen extends StatelessWidget {
               child: HomeHeader(onSearch: onSearch),
             ),
             sectionGap,
-            const SectionTitle('Trending Anime'),
+            SectionTitle(
+              'Trending Anime',
+              onSeeAll: () => navigateToSectionList('Trending Anime', repository.trending),
+            ),
             titleGap,
             AnimeSection(
               load: repository.trending,
@@ -65,19 +83,10 @@ class HomeScreen extends StatelessWidget {
               ),
             ),
             sectionGap,
-            const SectionTitle('Popular Anime'),
-            titleGap,
-            AnimeSection(
-              load: repository.trending,
-              height: 235,
-              builder: (items) => TrendingBanner(
-                items: items,
-                onOpen: open,
-                watchlist: watchlist,
-              ),
+            SectionTitle(
+              'Ongoing Anime',
+              onSeeAll: () => navigateToSectionList('Ongoing Anime', repository.ongoing),
             ),
-            sectionGap,
-            const SectionTitle('Ongoing Anime'),
             titleGap,
             AnimeSection(
               load: repository.ongoing,
@@ -89,7 +98,10 @@ class HomeScreen extends StatelessWidget {
               ),
             ),
             sectionGap,
-            const SectionTitle('Upcoming Anime'),
+            SectionTitle(
+              'Upcoming Anime',
+              onSeeAll: () => navigateToSectionList('Upcoming Anime', repository.upcoming),
+            ),
             titleGap,
             AnimeSection(
               load: repository.upcoming,
@@ -102,7 +114,10 @@ class HomeScreen extends StatelessWidget {
               ),
             ),
             sectionGap,
-            const SectionTitle('Movies'),
+            SectionTitle(
+              'Movies',
+              onSeeAll: () => navigateToSectionList('Movies', repository.movies),
+            ),
             titleGap,
             AnimeSection(
               load: repository.movies,
@@ -114,7 +129,10 @@ class HomeScreen extends StatelessWidget {
               ),
             ),
             sectionGap,
-            const SectionTitle('Recently Updated'),
+            SectionTitle(
+              'Recently Updated',
+              onSeeAll: () => navigateToSectionList('Recently Updated', repository.recentlyAired),
+            ),
             titleGap,
             AnimeSection(
               load: repository.recentlyAired,

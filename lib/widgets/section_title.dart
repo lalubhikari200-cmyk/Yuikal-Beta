@@ -4,9 +4,17 @@ import '../theme.dart';
 import 'show_message.dart';
 
 class SectionTitle extends StatelessWidget {
-  const SectionTitle(this.title, {super.key});
+  const SectionTitle(
+    this.title, {
+    super.key,
+    this.onSeeAll,
+  });
 
   final String title;
+
+  /// When provided, tapping "See all" invokes this callback instead of
+  /// showing the default "coming later" message.
+  final VoidCallback? onSeeAll;
 
   @override
   Widget build(BuildContext context) {
@@ -23,7 +31,7 @@ class SectionTitle extends StatelessWidget {
             ),
           ),
           TextButton(
-            onPressed: () => showMessage(context, '$title list is coming later'),
+            onPressed: onSeeAll ?? () => showMessage(context, '$title list is coming later'),
             style: TextButton.styleFrom(
               foregroundColor: AppColors.link,
               padding: EdgeInsets.zero,
