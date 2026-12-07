@@ -1,5 +1,5 @@
 {
-  "_comment": "Copy this file to local.json and fill in real values. local.json is gitignored.",
+  "_comment": "Copy this file to local.json and fill in real values. local.json is gitignored. SUPABASE_URL must be the project URL (https://<project-ref>.supabase.co), never the dashboard address.",
   "SUPABASE_URL": "",
   "SUPABASE_KEY": ""
 }

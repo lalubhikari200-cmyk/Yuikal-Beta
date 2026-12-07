@@ -169,6 +169,51 @@ jobs:
           echo "Found apksigner at: $APKSIGNER"
           "$APKSIGNER" --version
           echo "APKSIGNER=$APKSIGNER" >> $GITHUB_ENV
+      - name: Validate Supabase build configuration
+        # Catches the mistakes that otherwise ship an APK whose login fails
+        # with an opaque "empty response with status code 405": a dashboard
+        # address instead of the project URL, or a secret key instead of the
+        # publishable key. The values themselves are never printed.
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${SUPABASE_URL}" ] || [ -z "${SUPABASE_KEY}" ]; then
+            echo "::warning::SUPABASE_URL and SUPABASE_KEY are not both set; this APK builds with the backend disabled."
+            exit 0
+          fi
+          case "$SUPABASE_URL" in
+            *supabase.com/dashboard/project/*|*app.supabase.com/project/*)
+              echo "::error::SUPABASE_URL is a Supabase dashboard address. Use the project URL from the Connect dialog: https://<project-ref>.supabase.co"
+              exit 1
+              ;;
+            http://*)
+              echo "::error::SUPABASE_URL must start with https://."
+              exit 1
+              ;;
+            https://*) ;;
+            *)
+              echo "::error::SUPABASE_URL must be the project URL (https://<project-ref>.supabase.co)."
+              exit 1
+              ;;
+          esac
+          case "$SUPABASE_KEY" in
+            sb_secret_*)
+              echo "::error::SUPABASE_KEY is a secret key. Use only the publishable key."
+              exit 1
+              ;;
+            sb_publishable_*|eyJ*) ;;
+            *)
+              echo "::error::SUPABASE_KEY does not look like a Supabase publishable or legacy anon key."
+              exit 1
+              ;;
+          esac
+          case "$SUPABASE_URL" in
+            https://*.supabase.co|https://*.supabase.co/) ;;
+            *) echo "::warning::SUPABASE_URL is not a *.supabase.co address; make sure it is the project API URL, not a website." ;;
+          esac
+          echo "Supabase build configuration looks valid."
       - name: Build APK
         run: |
           flutter build apk --release \

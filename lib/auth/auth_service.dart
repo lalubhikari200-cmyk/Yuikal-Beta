@@ -136,6 +136,22 @@ class AuthService {
   /// Maps Supabase error messages to plain English.
   static String _friendlyError(AuthException e) {
     final msg = e.message.toLowerCase();
+    // The login POST reached something that is not the project's Auth API.
+    // A dashboard or website address answers it with an empty 404/405, which
+    // the SDK reports only as "Received an empty response with status code N".
+    final status = e.statusCode;
+    if (status == '405' ||
+        status == '404' ||
+        status == '301' ||
+        status == '302') {
+      return 'The app cannot reach its backend. SUPABASE_URL must be the '
+          'Supabase project URL (https://<project-ref>.supabase.co), not the '
+          'dashboard or a website address.';
+    }
+    if (msg.contains('invalid api key') || msg.contains('no api key found')) {
+      return 'The backend rejected this build\'s key. SUPABASE_KEY must be the '
+          'project\'s publishable key.';
+    }
     if (msg.contains('invalid login') || msg.contains('invalid credentials')) {
       return 'Email or password is incorrect.';
     }

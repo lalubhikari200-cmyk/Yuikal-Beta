@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:yuikal/auth/auth_service.dart';
@@ -116,6 +118,82 @@ void main() {
         AuthService.validateConfirmPassword('abcdef12', 'abcdef12'),
         isNull,
       );
+    });
+  });
+
+  group('Auth backend errors', () {
+    test('an empty 405 becomes an actionable configuration message', () async {
+      // Regression: a wrong SUPABASE_URL (for example the dashboard address)
+      // answers the login POST with an empty HTTP 405. The SDK only reports
+      // "Received an empty response with status code 405"; the app must say
+      // what to fix instead of showing that opaque text.
+      final client = SupabaseClient(
+        'https://abcdefghijklmnopqrst.supabase.co',
+        'sb_publishable_test',
+        httpClient: MockClient((_) async => http.Response('', 405)),
+        authOptions: const AuthClientOptions(autoRefreshToken: false),
+      );
+      addTearDown(client.dispose);
+      final service = AuthService(clientProvider: () => client);
+
+      final error = await service.signIn(
+        email: 'fan@yuikal.app',
+        password: 'password123',
+      );
+
+      expect(error, isNotNull);
+      expect(error, contains('SUPABASE_URL'));
+      expect(error, contains('project URL'));
+      expect(error, isNot(contains('405')));
+    });
+
+    test('a rejected API key names the key setting', () async {
+      final client = SupabaseClient(
+        'https://abcdefghijklmnopqrst.supabase.co',
+        'sb_publishable_test',
+        httpClient: MockClient(
+          (_) async => http.Response(
+            '{"message":"Invalid API key"}',
+            401,
+            headers: const {'content-type': 'application/json'},
+          ),
+        ),
+        authOptions: const AuthClientOptions(autoRefreshToken: false),
+      );
+      addTearDown(client.dispose);
+      final service = AuthService(clientProvider: () => client);
+
+      final error = await service.signIn(
+        email: 'fan@yuikal.app',
+        password: 'password123',
+      );
+
+      expect(error, contains('SUPABASE_KEY'));
+    });
+
+    test('wrong credentials still show the friendly login message', () async {
+      final client = SupabaseClient(
+        'https://abcdefghijklmnopqrst.supabase.co',
+        'sb_publishable_test',
+        httpClient: MockClient(
+          (_) async => http.Response(
+            '{"code":400,"error_code":"invalid_credentials",'
+            '"msg":"Invalid login credentials"}',
+            400,
+            headers: const {'content-type': 'application/json'},
+          ),
+        ),
+        authOptions: const AuthClientOptions(autoRefreshToken: false),
+      );
+      addTearDown(client.dispose);
+      final service = AuthService(clientProvider: () => client);
+
+      final error = await service.signIn(
+        email: 'fan@yuikal.app',
+        password: 'wrong-password',
+      );
+
+      expect(error, 'Email or password is incorrect.');
     });
   });
 

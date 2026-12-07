@@ -6,6 +6,7 @@ import 'auth/auth_gate.dart';
 import 'auth/auth_service.dart';
 import 'data/anime_repository.dart';
 import 'data/create_repository.dart';
+import 'data/supabase/supabase_config.dart';
 import 'data/supabase/watchlist_service.dart';
 import 'theme.dart';
 
@@ -15,8 +16,16 @@ import 'theme.dart';
 ///
 /// The app starts normally without them (Supabase features are simply inactive).
 /// Never pass credentials as plain --dart-define on a shared terminal.
-const _supabaseUrl = String.fromEnvironment('SUPABASE_URL');
-const _supabaseKey = String.fromEnvironment('SUPABASE_KEY');
+///
+/// SUPABASE_URL must be the project URL from the dashboard's Connect dialog
+/// (`https://<project-ref>.supabase.co`). A dashboard address is normalised to
+/// the project URL by [SupabaseConfig]; the old SUPABASE_PUBLISHABLE_KEY name
+/// is accepted as an alias for SUPABASE_KEY.
+const _supabaseUrl = String.fromEnvironment(SupabaseConfig.urlDefine);
+const _supabaseKey = String.fromEnvironment(SupabaseConfig.keyDefine);
+const _supabasePublishableKey = String.fromEnvironment(
+  SupabaseConfig.publishableKeyDefine,
+);
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -26,11 +35,23 @@ Future<void> main() async {
 
 /// Initialises Supabase only when both values were compiled in.
 /// Skips silently during unit tests and plain `flutter run` without defines.
+/// A malformed value disables the backend instead of crashing the app; the
+/// reason contains no credentials and is printed for the developer.
 Future<void> _initSupabase() async {
-  if (_supabaseUrl.isEmpty || _supabaseKey.isEmpty) return;
+  final SupabaseConfig? config;
+  try {
+    config = SupabaseConfig.resolve(
+      rawUrl: _supabaseUrl,
+      rawKey: _supabaseKey.isNotEmpty ? _supabaseKey : _supabasePublishableKey,
+    );
+  } on SupabaseConfigException catch (error) {
+    debugPrint('Supabase is disabled: ${error.message}');
+    return;
+  }
+  if (config == null) return;
   await Supabase.initialize(
-    url: _supabaseUrl,
-    publishableKey: _supabaseKey,
+    url: config.url,
+    publishableKey: config.key,
     // Disable Realtime for now; re-enable when live feed features are built.
     realtimeClientOptions: const RealtimeClientOptions(eventsPerSecond: 0),
   );
