@@ -10,12 +10,11 @@ import 'package:yuikal/models/anime.dart';
 TenraiDataSource source(
   Future<http.Response> Function(http.Request) handler, {
   DateTime Function()? clock,
-}) =>
-    TenraiDataSource(
-      client: MockClient(handler),
-      minSpacing: Duration.zero,
-      clock: clock,
-    );
+}) => TenraiDataSource(
+  client: MockClient(handler),
+  minSpacing: Duration.zero,
+  clock: clock,
+);
 
 http.Response reply(List<Object> data) =>
     http.Response.bytes(utf8.encode(jsonEncode({'data': data})), 200);
@@ -35,7 +34,10 @@ void main() {
     late Uri asked;
     final result = await source((request) async {
       asked = request.url;
-      return reply([entry, {'title': 'No id'}]);
+      return reply([
+        entry,
+        {'title': 'No id'},
+      ]);
     }).search('one');
 
     expect(asked.host, 'api.tenrai.org');
@@ -47,55 +49,51 @@ void main() {
 
   group('Anime type parsing', () {
     test('parses type "TV" from API response', () async {
-      final result = await source((_) async => reply([
-            {
-              ...entry,
-              'type': 'TV',
-            },
-          ])).search('one');
+      final result = await source(
+        (_) async => reply([
+          {...entry, 'type': 'TV'},
+        ]),
+      ).search('one');
       expect(result.single.type, 'TV');
       expect(result.single.isMovie, isFalse);
     });
 
     test('parses type "Movie" from API response', () async {
-      final result = await source((_) async => reply([
-            {
-              ...entry,
-              'type': 'Movie',
-            },
-          ])).search('one');
+      final result = await source(
+        (_) async => reply([
+          {...entry, 'type': 'Movie'},
+        ]),
+      ).search('one');
       expect(result.single.type, 'Movie');
       expect(result.single.isMovie, isTrue);
     });
 
     test('handles missing type (null)', () async {
-      final result = await source((_) async => reply([
-            {
-              ...entry,
-            },
-          ])).search('one');
+      final result = await source(
+        (_) async => reply([
+          {...entry},
+        ]),
+      ).search('one');
       expect(result.single.type, isNull);
       expect(result.single.isMovie, isFalse);
     });
 
     test('handles invalid type (non-string)', () async {
-      final result = await source((_) async => reply([
-            {
-              ...entry,
-              'type': 123,
-            },
-          ])).search('one');
+      final result = await source(
+        (_) async => reply([
+          {...entry, 'type': 123},
+        ]),
+      ).search('one');
       expect(result.single.type, isNull);
       expect(result.single.isMovie, isFalse);
     });
 
     test('handles blank type string', () async {
-      final result = await source((_) async => reply([
-            {
-              ...entry,
-              'type': '   ',
-            },
-          ])).search('one');
+      final result = await source(
+        (_) async => reply([
+          {...entry, 'type': '   '},
+        ]),
+      ).search('one');
       expect(result.single.type, isNull);
       expect(result.single.isMovie, isFalse);
     });
@@ -148,8 +146,6 @@ void main() {
       );
     }
   });
-}
-
 
   group('streaming()', () {
     test('parses valid streaming response with provider links', () async {
@@ -157,13 +153,19 @@ void main() {
       final result = await source((request) async {
         asked = request.url;
         return http.Response.bytes(
-          utf8.encode(jsonEncode({
-            'data': [
-              {'name': 'Crunchyroll', 'url': 'https://crunchyroll.com/anime/1'},
-              {'name': 'Netflix', 'url': 'https://netflix.com/anime/1'},
-              {'name': 'HIDIVE', 'url': 'https://hidive.com/anime/1'},
-            ]
-          })), 200,
+          utf8.encode(
+            jsonEncode({
+              'data': [
+                {
+                  'name': 'Crunchyroll',
+                  'url': 'https://crunchyroll.com/anime/1',
+                },
+                {'name': 'Netflix', 'url': 'https://netflix.com/anime/1'},
+                {'name': 'HIDIVE', 'url': 'https://hidive.com/anime/1'},
+              ],
+            }),
+          ),
+          200,
         );
       }).streaming(const AnimeId(AnimeIdSource.myAnimeList, 1));
 
@@ -182,9 +184,7 @@ void main() {
       late Uri asked;
       final result = await source((request) async {
         asked = request.url;
-        return http.Response.bytes(
-          utf8.encode(jsonEncode({'data': []})), 200,
-        );
+        return http.Response.bytes(utf8.encode(jsonEncode({'data': []})), 200);
       }).streaming(const AnimeId(AnimeIdSource.myAnimeList, 1));
 
       expect(asked.host, 'api.tenrai.org');
@@ -197,7 +197,8 @@ void main() {
       final result = await source((request) async {
         asked = request.url;
         return http.Response.bytes(
-          utf8.encode(jsonEncode({'something': 'else'}))), 200,
+          utf8.encode(jsonEncode({'something': 'else'})),
+          200,
         );
       }).streaming(const AnimeId(AnimeIdSource.myAnimeList, 1));
 
@@ -211,12 +212,15 @@ void main() {
       final result = await source((request) async {
         asked = request.url;
         return http.Response.bytes(
-          utf8.encode(jsonEncode({
-            'data': [
-              {'name': null, 'url': 'https://crunchyroll.com/anime/1'},
-              {'name': '', 'url': 'https://netflix.com/anime/1'},
-            ]
-          })), 200,
+          utf8.encode(
+            jsonEncode({
+              'data': [
+                {'name': null, 'url': 'https://crunchyroll.com/anime/1'},
+                {'name': '', 'url': 'https://netflix.com/anime/1'},
+              ],
+            }),
+          ),
+          200,
         );
       }).streaming(const AnimeId(AnimeIdSource.myAnimeList, 1));
 
@@ -234,12 +238,15 @@ void main() {
       final result = await source((request) async {
         asked = request.url;
         return http.Response.bytes(
-          utf8.encode(jsonEncode({
-            'data': [
-              {'name': 'Crunchyroll', 'url': 'ftp://bad.url'},
-              {'name': 'Netflix', 'url': 'https://good.url'},
-            ]
-          })), 200,
+          utf8.encode(
+            jsonEncode({
+              'data': [
+                {'name': 'Crunchyroll', 'url': 'ftp://bad.url'},
+                {'name': 'Netflix', 'url': 'https://good.url'},
+              ],
+            }),
+          ),
+          200,
         );
       }).streaming(const AnimeId(AnimeIdSource.myAnimeList, 1));
 
@@ -250,5 +257,4 @@ void main() {
       expect(result[1].url, 'https://good.url');
     });
   });
-
 }

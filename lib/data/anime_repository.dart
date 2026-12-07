@@ -80,7 +80,7 @@ class AnimeRepository {
         if (source is AnimeDetailsSource) {
           return await source.streaming(id);
         }
-      } on AnimeException catch (error) {
+      } on AnimeException {
         // unsupported is less useful; continue to next source or rethrow
         rethrow;
       } catch (_) {

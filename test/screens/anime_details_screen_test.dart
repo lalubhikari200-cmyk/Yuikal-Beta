@@ -378,11 +378,11 @@ void main() {
           onDetails: (id) async => AnimeDetails(
             id: id,
             title: 'Show 1',
-            streaming: [
-              const ExternalLink(name: 'Crunchyroll', url: 'https://crunchyroll.com'),
-              const ExternalLink(name: 'Netflix', url: 'https://netflix.com'),
-            ],
           ),
+          onStreaming: (id) async => [
+            const ExternalLink(name: 'Crunchyroll', url: 'https://crunchyroll.com'),
+            const ExternalLink(name: 'Netflix', url: 'https://netflix.com'),
+          ],
         ),
       ]);
 
@@ -445,11 +445,11 @@ void main() {
           onDetails: (id) async => AnimeDetails(
             id: id,
             title: 'Show 1',
-            streaming: [
-              const ExternalLink(name: 'Crunchyroll', url: 'https://crunchyroll.com'),
-              const ExternalLink(name: 'Crunchyroll', url: 'https://crunchyroll.com'),
-            ],
           ),
+          onStreaming: (id) async => [
+            const ExternalLink(name: 'Crunchyroll', url: 'https://crunchyroll.com'),
+            const ExternalLink(name: 'Crunchyroll', url: 'https://crunchyroll.com'),
+          ],
         ),
       ]);
 

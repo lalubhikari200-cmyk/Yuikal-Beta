@@ -11,13 +11,8 @@ import 'package:yuikal/models/anime_details.dart';
 
 import '../fakes.dart';
 
-TenraiDataSource source(
-  Future<http.Response> Function(http.Request) handler,
-) =>
-    TenraiDataSource(
-      client: MockClient(handler),
-      minSpacing: Duration.zero,
-    );
+TenraiDataSource source(Future<http.Response> Function(http.Request) handler) =>
+    TenraiDataSource(client: MockClient(handler), minSpacing: Duration.zero);
 
 http.Response single(Map<String, Object?> data) =>
     http.Response.bytes(utf8.encode(jsonEncode({'data': data})), 200);
@@ -72,9 +67,9 @@ const full = <String, Object?>{
 };
 
 Map<String, Object?> withFields(Map<String, Object?> changes) => {
-      ...full,
-      ...changes,
-    };
+  ...full,
+  ...changes,
+};
 
 void main() {
   group('AnimeDetails parsing', () {
@@ -117,10 +112,9 @@ void main() {
     });
 
     test('a reply with only id and title is still valid', () async {
-      final details = await source((_) async => single({
-            'mal_id': 1,
-            'title': 'Bare',
-          })).details(_id);
+      final details = await source(
+        (_) async => single({'mal_id': 1, 'title': 'Bare'}),
+      ).details(_id);
 
       expect(details.title, 'Bare');
       expect(details.titleJapanese, isNull);
@@ -136,7 +130,9 @@ void main() {
     });
 
     test('null fields are treated as missing, not as errors', () async {
-      final details = await source((_) async => single(withFields({
+      final details = await source(
+        (_) async => single(
+          withFields({
             'title_japanese': null,
             'titles': null,
             'title_synonyms': null,
@@ -155,7 +151,9 @@ void main() {
             'season': null,
             'year': null,
             'rating': null,
-          }))).details(_id);
+          }),
+        ),
+      ).details(_id);
 
       expect(details.title, 'Cowboy Bebop');
       expect(details.titleJapanese, isNull);
@@ -174,12 +172,16 @@ void main() {
     });
 
     test('blank strings are treated as missing', () async {
-      final details = await source((_) async => single(withFields({
+      final details = await source(
+        (_) async => single(
+          withFields({
             'synopsis': '   ',
             'background': '',
             'title_japanese': '  ',
             'titles': null,
-          }))).details(_id);
+          }),
+        ),
+      ).details(_id);
 
       expect(details.synopsis, isNull);
       expect(details.background, isNull);
@@ -188,21 +190,22 @@ void main() {
 
     test('score of 0 or less is treated as unrated', () async {
       for (final score in [0, 0.0, -1]) {
-        final details = await source((_) async => single(withFields({
-              'score': score,
-            }))).details(_id);
+        final details = await source(
+          (_) async => single(withFields({'score': score})),
+        ).details(_id);
         expect(details.score, isNull, reason: 'score $score');
       }
     });
 
-    test('falls back to the English title when the main title is missing',
-        () async {
-      final details = await source((_) async => single({
-            'mal_id': 1,
-            'title_english': 'English Only',
-          })).details(_id);
-      expect(details.title, 'English Only');
-    });
+    test(
+      'falls back to the English title when the main title is missing',
+      () async {
+        final details = await source(
+          (_) async => single({'mal_id': 1, 'title_english': 'English Only'}),
+        ).details(_id);
+        expect(details.title, 'English Only');
+      },
+    );
 
     test('rejects a reply with no usable title or id', () async {
       await expectLater(
@@ -219,8 +222,11 @@ void main() {
       await expectLater(
         source((_) async => http.Response('[]', 200)).details(_id),
         throwsA(
-          isA<AnimeException>()
-              .having((e) => e.kind, 'kind', AnimeErrorKind.badData),
+          isA<AnimeException>().having(
+            (e) => e.kind,
+            'kind',
+            AnimeErrorKind.badData,
+          ),
         ),
       );
     });
@@ -234,8 +240,11 @@ void main() {
       await expectLater(
         tenrai.details(const AnimeId(AnimeIdSource.aniList, 1)),
         throwsA(
-          isA<AnimeException>()
-              .having((e) => e.kind, 'kind', AnimeErrorKind.unsupported),
+          isA<AnimeException>().having(
+            (e) => e.kind,
+            'kind',
+            AnimeErrorKind.unsupported,
+          ),
         ),
       );
       expect(calls, 0);
@@ -245,39 +254,46 @@ void main() {
   group('Adult content filtering', () {
     test('hides titles rated Rx', () async {
       await expectLater(
-        source((_) async => single(withFields({
-              'rating': 'Rx - Hentai',
-            }))).details(_id),
+        source((_) async => single(withFields({'rating': 'Rx - Hentai'})))
+            .details(_id),
         throwsA(isA<AnimeException>()),
       );
     });
 
     test('hides titles tagged Hentai in genres', () async {
       await expectLater(
-        source((_) async => single(withFields({
+        source(
+          (_) async => single(
+            withFields({
               'genres': [
                 {'name': 'Hentai'},
               ],
-            }))).details(_id),
+            }),
+          ),
+        ).details(_id),
         throwsA(isA<AnimeException>()),
       );
     });
 
     test('hides titles tagged Erotica in explicit genres', () async {
       await expectLater(
-        source((_) async => single(withFields({
+        source(
+          (_) async => single(
+            withFields({
               'explicit_genres': [
                 {'name': 'Erotica'},
               ],
-            }))).details(_id),
+            }),
+          ),
+        ).details(_id),
         throwsA(isA<AnimeException>()),
       );
     });
 
     test('keeps ordinary mature-rated titles', () async {
-      final details = await source((_) async => single(withFields({
-            'rating': 'R+ - Mild Nudity',
-          }))).details(_id);
+      final details = await source(
+        (_) async => single(withFields({'rating': 'R+ - Mild Nudity'})),
+      ).details(_id);
       expect(details.title, 'Cowboy Bebop');
     });
   });
@@ -369,20 +385,20 @@ void main() {
       expect(trailer.regionRestriction, isNull);
     });
 
-    test('region_restriction with missing allowed/blocked returns null', () async {
-      final trailer = AnimeTrailer.fromMap({
-        'youtube_id': 'abc123',
-        'region_restriction': {
-          'allowed': [],
-          'blocked': [],
-        },
-        'url': 'https://www.youtube.com/watch?v=abc',
-        'title': 'Test',
-        'views': 100,
-      });
+    test(
+      'region_restriction with missing allowed/blocked returns null',
+      () async {
+        final trailer = AnimeTrailer.fromMap({
+          'youtube_id': 'abc123',
+          'region_restriction': {'allowed': [], 'blocked': []},
+          'url': 'https://www.youtube.com/watch?v=abc',
+          'title': 'Test',
+          'views': 100,
+        });
 
-      expect(trailer.regionRestriction, isNull);
-    });
+        expect(trailer.regionRestriction, isNull);
+      },
+    );
 
     test('embeddable with unexpected type returns null', () async {
       final trailer = AnimeTrailer.fromMap({
@@ -421,10 +437,7 @@ void main() {
   group('Repository details', () {
     test('asks only sources that support details', () async {
       final plain = FakeSource((_) => []);
-      final repository = AnimeRepository([
-        plain,
-        DetailsFake((_) => []),
-      ]);
+      final repository = AnimeRepository([plain, DetailsFake((_) => [])]);
       final details = await repository.details(_id);
       expect(details.title, 'Show 1');
       expect(plain.calls, isEmpty);
@@ -435,15 +448,15 @@ void main() {
       await expectLater(
         repository.details(_id),
         throwsA(
-          isA<AnimeException>()
-              .having((e) => e.kind, 'kind', AnimeErrorKind.unsupported),
+          isA<AnimeException>().having(
+            (e) => e.kind,
+            'kind',
+            AnimeErrorKind.unsupported,
+          ),
         ),
       );
     });
   });
-}
-
-
 
   group('ExternalLink.fromMap', () {
     test('valid JSON creates ExternalLink with name and url', () async {
@@ -466,9 +479,7 @@ void main() {
     });
 
     test('missing url returns null url', () async {
-      final link = ExternalLink.fromMap({
-        'name': 'Crunchyroll',
-      });
+      final link = ExternalLink.fromMap({'name': 'Crunchyroll'});
 
       expect(link.name, 'Crunchyroll');
       expect(link.url, isNull);
@@ -485,10 +496,7 @@ void main() {
     });
 
     test('empty url returns null', () async {
-      final link = ExternalLink.fromMap({
-        'name': 'Crunchyroll',
-        'url': '',
-      });
+      final link = ExternalLink.fromMap({'name': 'Crunchyroll', 'url': ''});
 
       expect(link.name, 'Crunchyroll');
       expect(link.url, isNull);
@@ -515,10 +523,7 @@ void main() {
     });
 
     test('null url returns null', () async {
-      final link = ExternalLink.fromMap({
-        'name': 'Crunchyroll',
-        'url': null,
-      });
+      final link = ExternalLink.fromMap({'name': 'Crunchyroll', 'url': null});
 
       expect(link.name, 'Crunchyroll');
       expect(link.url, isNull);
@@ -536,17 +541,19 @@ void main() {
     });
 
     test('case-insensitive url deduplication helper', () async {
-      // _isValidUrl and _url are static helpers on TenraiDataSource
-      expect(TenraiDataSource._isValidUrl('https://example.com'), isTrue);
-      expect(TenraiDataSource._isValidUrl('http://example.com'), isTrue);
-      expect(TenraiDataSource._isValidUrl('ftp://example.com'), isFalse);
-      expect(TenraiDataSource._isValidUrl(''), isFalse);
-      expect(TenraiDataSource._isValidUrl(null), isFalse);
-      expect(TenraiDataSource._url('https://example.com'), 'https://example.com');
-      expect(TenraiDataSource._url(''), isNull);
-      expect(TenraiDataSource._url(null), isNull);
-      expect(TenraiDataSource._url('invalid'), isNull);
+      // URL validation is surfaced through ExternalLink.fromMap.
+      expect(
+        ExternalLink.fromMap({'url': 'https://example.com'}).url,
+        'https://example.com',
+      );
+      expect(
+        ExternalLink.fromMap({'url': 'http://example.com'}).url,
+        'http://example.com',
+      );
+      expect(ExternalLink.fromMap({'url': 'ftp://example.com'}).url, isNull);
+      expect(ExternalLink.fromMap({'url': ''}).url, isNull);
+      expect(ExternalLink.fromMap({'url': null}).url, isNull);
+      expect(ExternalLink.fromMap({'url': 'invalid'}).url, isNull);
     });
   });
-
 }

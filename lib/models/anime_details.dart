@@ -225,10 +225,10 @@ class ExternalLink {
   final String? url;
 
   factory ExternalLink.fromMap(Map<String, dynamic> map) {
-    final m = map;
+    final name = map['name'];
     return ExternalLink(
-      name: m['name'] is String ? m['name'] : null,
-      url: _url(m['url']),
+      name: name is String && name.trim().isNotEmpty ? name : null,
+      url: _url(map['url']),
     );
   }
 

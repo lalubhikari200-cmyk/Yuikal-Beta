@@ -57,7 +57,6 @@ class AnimeDetailsScreen extends StatefulWidget {
 
 class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
   late Future<AnimeDetails> _future;
-  late Future<List<ExternalLink>> _streamingFuture;
   EpisodeProgressService? _progress;
 
   WatchlistService get _watchlist => widget.watchlist ?? watchlistService;
