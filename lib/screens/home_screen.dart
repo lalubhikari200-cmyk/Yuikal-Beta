@@ -65,6 +65,18 @@ class HomeScreen extends StatelessWidget {
               ),
             ),
             sectionGap,
+            const SectionTitle('Popular Anime'),
+            titleGap,
+            AnimeSection(
+              load: repository.trending,
+              height: 235,
+              builder: (items) => TrendingBanner(
+                items: items,
+                onOpen: open,
+                watchlist: watchlist,
+              ),
+            ),
+            sectionGap,
             const SectionTitle('Ongoing Anime'),
             titleGap,
             AnimeSection(
