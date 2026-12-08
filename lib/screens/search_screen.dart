@@ -68,7 +68,11 @@ class SearchScreenState extends State<SearchScreen> {
     }
   }
 
+  /// Always ends in results or an error message, never a permanent spinner.
+  /// Anything that is not an [AnimeException] gets a generic message: the
+  /// technical details are never shown to the user.
   Future<void> _fetch() async {
+    if (!mounted) return;
     final request = ++_request;
     setState(() => _error = null);
     try {
@@ -76,6 +80,10 @@ class SearchScreenState extends State<SearchScreen> {
       if (mounted && request == _request) setState(() => _results = results);
     } on AnimeException catch (error) {
       if (mounted && request == _request) setState(() => _error = error.message);
+    } catch (_) {
+      if (mounted && request == _request) {
+        setState(() => _error = 'Something went wrong. Please try again.');
+      }
     }
   }
 

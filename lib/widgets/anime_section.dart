@@ -23,9 +23,14 @@ class AnimeSection extends StatefulWidget {
   State<AnimeSection> createState() => _AnimeSectionState();
 }
 
+const _unexpectedError = 'Something went wrong while loading.';
+
 class _AnimeSectionState extends State<AnimeSection> {
   List<Anime>? _items;
   String? _error;
+
+  /// True while a request is running, so Retry cannot start a second one.
+  bool _loading = false;
 
   @override
   void initState() {
@@ -33,16 +38,31 @@ class _AnimeSectionState extends State<AnimeSection> {
     _load();
   }
 
+  /// Always ends in content or an error message, never a permanent spinner.
+  /// Anything that is not an [AnimeException] gets a generic message: the
+  /// technical details are never shown to the user.
   Future<void> _load() async {
+    if (_loading) return;
+    _loading = true;
     try {
       final items = await widget.load();
-      if (mounted) setState(() => _items = items);
+      if (mounted) {
+        setState(() {
+          _items = items;
+          _error = null;
+        });
+      }
     } on AnimeException catch (error) {
       if (mounted) setState(() => _error = error.message);
+    } catch (_) {
+      if (mounted) setState(() => _error = _unexpectedError);
+    } finally {
+      _loading = false;
     }
   }
 
   void _retry() {
+    if (_loading) return;
     setState(() => _error = null);
     _load();
   }
