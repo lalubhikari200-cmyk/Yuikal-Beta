@@ -63,6 +63,31 @@ void main() {
     );
   });
 
+  testWidgets('switching tabs keeps each page state alive', (tester) async {
+    usePhoneScreen(tester);
+    final source = FakeSource((request) => switch (request) {
+          _ when request.startsWith('search:') => [anime(9, 'Found Show')],
+          _ => [anime(1, 'Home Show')],
+        });
+    await tester.pumpWidget(YuikalApp(repository: AnimeRepository([source])));
+    await settle(tester);
+
+    await tester.tap(navItem('Search'));
+    await settle(tester);
+    await tester.enterText(searchBox, 'naru');
+    await tester.pump(const Duration(milliseconds: 600));
+    await settle(tester);
+
+    await tester.tap(navItem('Home'));
+    await settle(tester);
+    await tester.tap(navItem('Search'));
+    await settle(tester);
+
+    // Both the entered query and its results survive the round trip.
+    expect(find.text('naru'), findsOneWidget);
+    expect(find.text('Found Show'), findsOneWidget);
+  });
+
   testWidgets('shows an error and recovers with "Try again"', (tester) async {
     usePhoneScreen(tester);
     var online = false;
