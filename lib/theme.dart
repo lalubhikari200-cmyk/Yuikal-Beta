@@ -16,7 +16,7 @@ abstract final class AppColors {
   static const cardBorder = Color(0xFF241C38);
   static const border = Color(0xFF2B2240);
   static const bannerBorder = Color(0xFF3A2A63);
-  static const navBackground = Color(0xFF100C1A);
+  static const navBackground = Color(0xFF17122A);
   static const navPill = Color(0xFF35206B);
   static const purple = BrandColors.purple;
   static const violet = BrandColors.violet;
@@ -134,6 +134,28 @@ class AppPalette extends ThemeExtension<AppPalette> {
           offset: const Offset(0, 8),
         ),
       ];
+
+  /// Neutral elevation for the floating navigation bar.
+  ///
+  /// Deliberately colourless: the bar lifts off the page with a soft black
+  /// shadow only, so it never paints a tinted (violet) halo around itself. The
+  /// opacity still follows the active theme's shadow strength.
+  List<BoxShadow> get navShadow {
+    final neutral = const Color(0xFF000000).withValues(alpha: shadow.a);
+    return [
+      BoxShadow(
+        color: neutral,
+        blurRadius: 22,
+        offset: const Offset(0, 10),
+        spreadRadius: -4,
+      ),
+      BoxShadow(
+        color: neutral,
+        blurRadius: 3,
+        offset: const Offset(0, 1),
+      ),
+    ];
+  }
 
   static const dark = AppPalette(
     background: AppColors.background,

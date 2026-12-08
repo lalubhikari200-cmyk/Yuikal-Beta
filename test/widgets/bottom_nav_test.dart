@@ -84,6 +84,34 @@ void main() {
     expect(decoration.boxShadow, isNotEmpty);
   });
 
+  testWidgets('floats on a neutral shadow with no violet halo', (tester) async {
+    usePhone(tester);
+
+    for (final (theme, palette) in [
+      (buildDarkTheme(), AppPalette.dark),
+      (buildLightTheme(), AppPalette.light),
+    ]) {
+      await tester.pumpWidget(host(theme: theme));
+      await tester.pumpAndSettle();
+
+      final decoration =
+          tester.widget<DecoratedBox>(pill).decoration as BoxDecoration;
+
+      // Elevation exists, but every shadow is a neutral black: no brand tint
+      // may bleed out around the pill as a purple background.
+      expect(decoration.boxShadow, isNotEmpty);
+      for (final shadow in decoration.boxShadow!) {
+        final argb = shadow.color.toARGB32();
+        expect((argb >> 16) & 0xFF, (argb >> 8) & 0xFF);
+        expect((argb >> 8) & 0xFF, argb & 0xFF);
+      }
+
+      // The pill keeps its own surface, clearly separated from the page.
+      expect(decoration.color, palette.navBackground);
+      expect(decoration.color, isNot(theme.scaffoldBackgroundColor));
+    }
+  });
+
   testWidgets('never covers page content', (tester) async {
     usePhone(tester);
     await tester.pumpWidget(host(theme: buildDarkTheme()));

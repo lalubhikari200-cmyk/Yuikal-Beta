@@ -52,14 +52,9 @@ class BottomNav extends StatelessWidget {
                   color: palette.navBackground,
                   borderRadius: const BorderRadius.all(Radius.circular(26)),
                   border: Border.all(color: palette.border),
-                  boxShadow: [
-                    ...palette.cardShadow,
-                    BoxShadow(
-                      color: palette.purple.withValues(alpha: 0.18),
-                      blurRadius: 22,
-                      offset: const Offset(0, 8),
-                    ),
-                  ],
+                  // Neutral elevation only. A violet-tinted shadow here used to
+                  // bleed out around the pill and read as a purple background.
+                  boxShadow: palette.navShadow,
                 ),
                 child: Padding(
                   padding: const EdgeInsets.all(6),
