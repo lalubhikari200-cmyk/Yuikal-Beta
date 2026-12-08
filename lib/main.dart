@@ -9,6 +9,7 @@ import 'data/create_repository.dart';
 import 'data/supabase/supabase_config.dart';
 import 'data/supabase/watchlist_service.dart';
 import 'theme.dart';
+import 'theme_controller.dart';
 
 /// Supabase credentials are supplied at build time:
 ///
@@ -30,7 +31,7 @@ const _supabasePublishableKey = String.fromEnvironment(
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await _initSupabase();
-  runApp(YuikalApp(repository: createAnimeRepository()));
+  runApp(const YuikalApp(repository: null));
 }
 
 /// Initialises Supabase only when both values were compiled in.
@@ -57,27 +58,56 @@ Future<void> _initSupabase() async {
   );
 }
 
-class YuikalApp extends StatelessWidget {
+/// Root widget.  StatefulWidget so that theme changes from [ThemeController]
+/// trigger an instant rebuild (no app restart required).
+class YuikalApp extends StatefulWidget {
   const YuikalApp({
     super.key,
-    required this.repository,
+    this.repository,
     this.auth,
     this.watchlist,
+    this.themeController,
   });
 
-  final AnimeRepository repository;
+  final AnimeRepository? repository;
   final AuthService? auth;
-
-  /// Null in the app (uses the Supabase-backed singleton). Tests pass a fake.
   final WatchlistService? watchlist;
+  final ThemeController? themeController;
+
+  @override
+  State<YuikalApp> createState() => _YuikalAppState();
+}
+
+class _YuikalAppState extends State<YuikalApp> {
+  late ThemeController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = widget.themeController ?? themeController;
+    _controller.addListener(_onThemeChanged);
+    // Load saved preference; ignore errors in test environments.
+    _controller.load().catchError((_) {});
+  }
+
+  @override
+  void dispose() {
+    _controller.removeListener(_onThemeChanged);
+    super.dispose();
+  }
+
+  void _onThemeChanged() {
+    setState(() {});
+  }
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'YUIKAL',
       debugShowCheckedModeBanner: false,
-      theme: buildAppTheme(),
-      // Keeps the layout tidy when the phone uses very large text.
+      theme: buildLightTheme(),
+      darkTheme: buildDarkTheme(),
+      themeMode: _controller.mode,
       builder: (context, child) => MediaQuery.withClampedTextScaling(
         maxScaleFactor: 1.3,
         child: AnnotatedRegion<SystemUiOverlayStyle>(
@@ -85,7 +115,11 @@ class YuikalApp extends StatelessWidget {
           child: child!,
         ),
       ),
-      home: AuthGate(repository: repository, auth: auth, watchlist: watchlist),
+      home: AuthGate(
+        repository: widget.repository ?? createAnimeRepository(),
+        auth: widget.auth,
+        watchlist: widget.watchlist,
+      ),
     );
   }
 }

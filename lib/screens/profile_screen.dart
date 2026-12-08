@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../auth/auth_service.dart';
 import '../data/supabase/watchlist_service.dart';
 import '../theme.dart';
+import '../theme_controller.dart';
 import '../widgets/status_views.dart';
 
 /// Account profile tab. Protected against logged-out access when Supabase is active.
@@ -16,6 +17,61 @@ class ProfileScreen extends StatefulWidget {
 
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ThemeSelector extends StatefulWidget {
+  const _ThemeSelector();
+
+  @override
+  State<_ThemeSelector> createState() => _ThemeSelectorState();
+}
+
+class _ThemeSelectorState extends State<_ThemeSelector> {
+  @override
+  Widget build(BuildContext context) {
+    final tc = themeController;
+    final currentMode = tc.mode;
+
+    return Wrap(
+      spacing: 4,
+      children: [
+        const Text('Theme: ', style: TextStyle(fontSize: 14)),
+        TextButton(
+          onPressed: () => tc.setMode(ThemeMode.light),
+          child: Text(
+            'Light',
+            style: TextStyle(
+              fontWeight: currentMode == ThemeMode.light
+                  ? FontWeight.w700
+                  : FontWeight.w400,
+            ),
+          ),
+        ),
+        TextButton(
+          onPressed: () => tc.setMode(ThemeMode.dark),
+          child: Text(
+            'Dark',
+            style: TextStyle(
+              fontWeight: currentMode == ThemeMode.dark
+                  ? FontWeight.w700
+                  : FontWeight.w400,
+            ),
+          ),
+        ),
+        TextButton(
+          onPressed: () => tc.setMode(ThemeMode.system),
+          child: Text(
+            'System',
+            style: TextStyle(
+              fontWeight: currentMode == ThemeMode.system
+                  ? FontWeight.w700
+                  : FontWeight.w400,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
@@ -141,6 +197,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 label: Text(_signingOut ? 'Signing out...' : 'Log Out'),
               ),
             ),
+            const SizedBox(height: 20),
+            _ThemeSelector(),
           ],
         ),
       ),
