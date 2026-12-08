@@ -45,9 +45,9 @@ class AuthGate extends StatelessWidget {
       ),
       builder: (context, snapshot) {
         if (!snapshot.hasData) {
-          return const Scaffold(
+          return Scaffold(
             body: Center(
-              child: CircularProgressIndicator(color: AppColors.violet),
+              child: CircularProgressIndicator(color: context.palette.violet),
             ),
           );
         }

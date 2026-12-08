@@ -17,9 +17,10 @@ class BottomNav extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     return Material(
-      color: AppColors.navBackground,
-      shape: const Border(top: BorderSide(color: AppColors.border)),
+      color: palette.navBackground,
+      shape: Border(top: BorderSide(color: palette.border)),
       child: SafeArea(
         top: false,
         child: SizedBox(
@@ -27,7 +28,7 @@ class BottomNav extends StatelessWidget {
           child: Row(
             children: [
               for (var i = 0; i < _items.length; i++)
-                Expanded(child: _item(i)),
+                Expanded(child: _item(context, palette, i)),
             ],
           ),
         ),
@@ -35,10 +36,10 @@ class BottomNav extends StatelessWidget {
     );
   }
 
-  Widget _item(int index) {
+  Widget _item(BuildContext context, AppPalette palette, int index) {
     final (icon, label) = _items[index];
     final active = index == selected;
-    final color = active ? const Color(0xFFE6DDFF) : AppColors.navInactive;
+    final color = active ? palette.navActive : palette.navInactive;
 
     return Semantics(
       selected: active,
@@ -53,7 +54,7 @@ class BottomNav extends StatelessWidget {
               curve: Curves.easeOut,
               padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
               decoration: BoxDecoration(
-                color: active ? AppColors.navPill : Colors.transparent,
+                color: active ? palette.navPill : Colors.transparent,
                 borderRadius: BorderRadius.circular(14),
               ),
               child: Icon(icon, size: 22, color: color),

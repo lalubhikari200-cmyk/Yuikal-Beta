@@ -90,6 +90,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     final auth = _auth;
     if (!auth.isConfigured) {
       return const SafeArea(
@@ -124,23 +125,24 @@ class _ProfileScreenState extends State<ProfileScreen> {
             Container(
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
-                color: AppColors.card,
+                color: palette.card,
                 borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: AppColors.cardBorder),
+                border: Border.all(color: palette.cardBorder),
+                boxShadow: palette.cardShadow,
               ),
               child: Row(
                 children: [
                   Container(
                     width: 52,
                     height: 52,
-                    decoration: const BoxDecoration(
-                      color: AppColors.navPill,
+                    decoration: BoxDecoration(
+                      color: palette.navPill,
                       shape: BoxShape.circle,
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.person_outline_rounded,
                       size: 26,
-                      color: AppColors.lavender,
+                      color: palette.lavender,
                     ),
                   ),
                   const SizedBox(width: 14),
@@ -160,9 +162,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         const SizedBox(height: 4),
                         Text(
                           confirmed ? 'Email verified' : 'Verification pending',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12,
-                            color: AppColors.mutedText,
+                            color: palette.mutedText,
                           ),
                         ),
                       ],
@@ -177,20 +179,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
               child: OutlinedButton.icon(
                 onPressed: _signingOut ? null : _signOut,
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: AppColors.lavender,
-                  side: const BorderSide(color: AppColors.border),
-                  backgroundColor: AppColors.surface,
+                  foregroundColor: palette.lavender,
+                  side: BorderSide(color: palette.border),
+                  backgroundColor: palette.surface,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),
                   ),
                 ),
                 icon: _signingOut
-                    ? const SizedBox(
+                    ? SizedBox(
                         width: 16,
                         height: 16,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          color: AppColors.lavender,
+                          color: palette.lavender,
                         ),
                       )
                     : const Icon(Icons.logout_rounded, size: 18),

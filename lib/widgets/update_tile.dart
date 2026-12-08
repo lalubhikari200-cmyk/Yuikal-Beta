@@ -19,14 +19,16 @@ class UpdateTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     return PressCard(
       onTap: () => onOpen(anime),
       child: Container(
         padding: const EdgeInsets.all(10),
         decoration: BoxDecoration(
-          color: AppColors.card,
+          color: palette.card,
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: AppColors.cardBorder),
+          border: Border.all(color: palette.cardBorder),
+          boxShadow: palette.cardShadow,
         ),
         child: Row(
           children: [
@@ -43,7 +45,7 @@ class UpdateTile extends StatelessWidget {
                     style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
                   ),
                   const SizedBox(height: 4),
-                  Text(subtitle, style: const TextStyle(fontSize: 12, color: AppColors.mutedText)),
+                  Text(subtitle, style: TextStyle(fontSize: 12, color: palette.mutedText)),
                 ],
               ),
             ),

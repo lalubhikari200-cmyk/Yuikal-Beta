@@ -11,16 +11,19 @@ class AnimeRow extends StatelessWidget {
     required this.items,
     required this.subtitle,
     required this.onOpen,
-    this.subtitleColor = AppColors.mutedText,
+    this.subtitleColor,
   });
 
   final List<Anime> items;
   final String Function(Anime anime) subtitle;
   final ValueChanged<Anime> onOpen;
-  final Color subtitleColor;
+
+  /// Defaults to the theme's muted text colour.
+  final Color? subtitleColor;
 
   @override
   Widget build(BuildContext context) {
+    final color = subtitleColor ?? context.palette.mutedText;
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -49,7 +52,7 @@ class AnimeRow extends StatelessWidget {
                         subtitle(anime),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 12, color: subtitleColor),
+                        style: TextStyle(fontSize: 12, color: color),
                       ),
                     ],
                   ),

@@ -73,12 +73,13 @@ class _SectionListScreenState extends State<SectionListScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: palette.background,
       appBar: AppBar(
         title: Text(widget.title),
-        backgroundColor: AppColors.background,
-        foregroundColor: AppColors.text,
+        backgroundColor: palette.background,
+        foregroundColor: palette.text,
         elevation: 0,
       ),
       body: _body(),

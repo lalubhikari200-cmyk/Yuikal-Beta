@@ -7,8 +7,8 @@ class LoadingView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Center(
-      child: CircularProgressIndicator(color: AppColors.violet),
+    return Center(
+      child: CircularProgressIndicator(color: context.palette.violet),
     );
   }
 }
@@ -22,6 +22,7 @@ class MessageView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     return Center(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -31,12 +32,12 @@ class MessageView extends StatelessWidget {
             Text(
               message,
               textAlign: TextAlign.center,
-              style: const TextStyle(color: AppColors.mutedText),
+              style: TextStyle(color: palette.mutedText, height: 1.4),
             ),
             if (onRetry != null)
               TextButton(
                 onPressed: onRetry,
-                style: TextButton.styleFrom(foregroundColor: AppColors.link),
+                style: TextButton.styleFrom(foregroundColor: palette.link),
                 child: const Text('Try again'),
               ),
           ],

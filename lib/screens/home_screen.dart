@@ -110,7 +110,7 @@ class HomeScreen extends StatelessWidget {
                 items: items,
                 subtitle: (anime) => anime.releaseAndGenre,
                 onOpen: open,
-                subtitleColor: AppColors.upcoming,
+                subtitleColor: context.palette.upcoming,
               ),
             ),
             sectionGap,

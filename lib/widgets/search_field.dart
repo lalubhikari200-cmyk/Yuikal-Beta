@@ -13,6 +13,7 @@ class SearchField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     OutlineInputBorder border(Color color) => OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
           borderSide: BorderSide(color: color),
@@ -25,16 +26,16 @@ class SearchField extends StatelessWidget {
       textInputAction: TextInputAction.search,
       inputFormatters: [LengthLimitingTextInputFormatter(100)],
       onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
-      style: const TextStyle(fontSize: 15),
+      style: TextStyle(fontSize: 15, color: palette.text),
       decoration: InputDecoration(
         hintText: 'Search anime...',
-        hintStyle: const TextStyle(color: AppColors.mutedText),
-        prefixIcon: const Icon(Icons.search_rounded, color: AppColors.violet),
+        hintStyle: TextStyle(color: palette.mutedText),
+        prefixIcon: Icon(Icons.search_rounded, color: palette.violet),
         filled: true,
-        fillColor: AppColors.surface,
+        fillColor: palette.surface,
         contentPadding: const EdgeInsets.symmetric(vertical: 15),
-        enabledBorder: border(AppColors.border),
-        focusedBorder: border(AppColors.violet),
+        enabledBorder: border(palette.border),
+        focusedBorder: border(palette.violet),
       ),
     );
   }

@@ -267,19 +267,21 @@ class _WatchlistTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     if (failed || details == null) {
       return _card(
+        context,
         Row(
           children: [
-            const Expanded(
+            Expanded(
               child: Text(
                 'This anime could not be loaded.',
-                style: TextStyle(fontSize: 13, color: AppColors.mutedText),
+                style: TextStyle(fontSize: 13, color: palette.mutedText),
               ),
             ),
             TextButton(
               onPressed: onRetryDetails,
-              style: TextButton.styleFrom(foregroundColor: AppColors.link),
+              style: TextButton.styleFrom(foregroundColor: palette.link),
               child: const Text('Retry'),
             ),
           ],
@@ -299,6 +301,7 @@ class _WatchlistTile extends StatelessWidget {
     return PressCard(
       onTap: () => _open(context, d),
       child: _card(
+        context,
         Row(
           children: [
             PosterImage(d.imageUrl, width: 56, height: 68, radius: 12),
@@ -314,7 +317,7 @@ class _WatchlistTile extends StatelessWidget {
                     style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
                   ),
                   const SizedBox(height: 4),
-                  Text(subtitle, style: const TextStyle(fontSize: 12, color: AppColors.mutedText)),
+                  Text(subtitle, style: TextStyle(fontSize: 12, color: palette.mutedText)),
                 ],
               ),
             ),
@@ -323,12 +326,12 @@ class _WatchlistTile extends StatelessWidget {
               tooltip: 'Remove from watchlist',
               onPressed: pending ? null : () => _remove(context, id),
               icon: pending
-                  ? const SizedBox(
+                  ? SizedBox(
                       width: 18,
                       height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.violet),
+                      child: CircularProgressIndicator(strokeWidth: 2, color: palette.violet),
                     )
-                  : const Icon(Icons.bookmark_rounded, color: AppColors.violet),
+                  : Icon(Icons.bookmark_rounded, color: palette.violet),
             ),
           ],
         ),
@@ -336,13 +339,15 @@ class _WatchlistTile extends StatelessWidget {
     );
   }
 
-  Widget _card(Widget child) {
+  Widget _card(BuildContext context, Widget child) {
+    final palette = context.palette;
     return Container(
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: AppColors.card,
+        color: palette.card,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppColors.cardBorder),
+        border: Border.all(color: palette.cardBorder),
+        boxShadow: palette.cardShadow,
       ),
       child: child,
     );
@@ -379,7 +384,7 @@ class _EmptySection extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Text(
         message,
-        style: const TextStyle(fontSize: 13, color: AppColors.mutedText),
+        style: TextStyle(fontSize: 13, color: context.palette.mutedText),
       ),
     );
   }

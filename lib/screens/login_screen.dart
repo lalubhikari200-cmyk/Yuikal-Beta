@@ -123,6 +123,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     return Scaffold(
       body: SafeArea(
         child: Center(
@@ -138,9 +139,10 @@ class _LoginScreenState extends State<LoginScreen> {
                   Container(
                     padding: const EdgeInsets.all(20),
                     decoration: BoxDecoration(
-                      color: AppColors.card,
+                      color: palette.card,
                       borderRadius: BorderRadius.circular(22),
-                      border: Border.all(color: AppColors.cardBorder),
+                      border: Border.all(color: palette.cardBorder),
+                      boxShadow: palette.cardShadow,
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -183,11 +185,11 @@ class _LoginScreenState extends State<LoginScreen> {
                             onSubmitted: _submit,
                           ),
                           const SizedBox(height: 8),
-                          const Text(
+                          Text(
                             'Use at least 8 characters.',
                             style: TextStyle(
                               fontSize: 12,
-                              color: AppColors.mutedText,
+                              color: palette.mutedText,
                             ),
                           ),
                         ],
@@ -211,9 +213,9 @@ class _LoginScreenState extends State<LoginScreen> {
                           child: FilledButton(
                             onPressed: _busy ? null : _submit,
                             style: FilledButton.styleFrom(
-                              backgroundColor: AppColors.purple,
+                              backgroundColor: palette.purple,
                               disabledBackgroundColor:
-                                  AppColors.purple.withValues(alpha: 0.5),
+                                  palette.purple.withValues(alpha: 0.5),
                               foregroundColor: Colors.white,
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(14),
@@ -255,13 +257,14 @@ class _BrandHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Column(
+    final palette = context.palette;
+    return Column(
       children: [
         Text.rich(
           TextSpan(
             text: 'YUI',
             children: [
-              TextSpan(text: 'KAL', style: TextStyle(color: AppColors.violet)),
+              TextSpan(text: 'KAL', style: TextStyle(color: palette.violet)),
             ],
           ),
           textAlign: TextAlign.center,
@@ -269,13 +272,14 @@ class _BrandHeader extends StatelessWidget {
             fontSize: 32,
             fontWeight: FontWeight.w800,
             letterSpacing: 6,
+            color: palette.text,
           ),
         ),
-        SizedBox(height: 6),
+        const SizedBox(height: 6),
         Text(
           'Your Anime World, Connected.',
           textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 13, color: AppColors.mutedText),
+          style: TextStyle(fontSize: 13, color: palette.mutedText),
         ),
       ],
     );
@@ -290,12 +294,13 @@ class _ModeToggle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: palette.surface,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: palette.border),
       ),
       child: Row(
         children: [
@@ -332,13 +337,14 @@ class _ModeTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     return GestureDetector(
       onTap: onTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
         padding: const EdgeInsets.symmetric(vertical: 10),
         decoration: BoxDecoration(
-          color: active ? AppColors.navPill : Colors.transparent,
+          color: active ? palette.navPill : Colors.transparent,
           borderRadius: BorderRadius.circular(10),
         ),
         child: Text(
@@ -347,7 +353,7 @@ class _ModeTab extends StatelessWidget {
           style: TextStyle(
             fontSize: 13,
             fontWeight: active ? FontWeight.w600 : FontWeight.w500,
-            color: active ? AppColors.text : AppColors.mutedText,
+            color: active ? palette.text : palette.mutedText,
           ),
         ),
       ),
@@ -363,10 +369,10 @@ class _MessageBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bg = isError ? const Color(0xFF2D1220) : const Color(0xFF1F1638);
-    final border =
-        isError ? const Color(0xFF7A2840) : AppColors.bannerBorder;
-    final fg = isError ? const Color(0xFFFFB4C4) : AppColors.lavender;
+    final palette = context.palette;
+    final bg = isError ? palette.errorSurface : palette.infoSurface;
+    final border = isError ? palette.errorBorder : palette.infoBorder;
+    final fg = isError ? palette.errorText : palette.infoText;
     final icon =
         isError ? Icons.error_outline_rounded : Icons.mark_email_read_outlined;
 

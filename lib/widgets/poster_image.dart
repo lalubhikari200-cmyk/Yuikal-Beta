@@ -13,9 +13,10 @@ class PosterImage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const placeholder = ColoredBox(
-      color: AppColors.surface,
-      child: Center(child: Icon(Icons.image_outlined, color: AppColors.violet)),
+    final palette = context.palette;
+    final placeholder = ColoredBox(
+      color: palette.surface,
+      child: Center(child: Icon(Icons.image_outlined, color: palette.violet)),
     );
     final address = url;
 

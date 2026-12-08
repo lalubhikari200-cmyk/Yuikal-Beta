@@ -173,10 +173,11 @@ class _AnimeDetailsScreenState extends State<AnimeDetailsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: palette.background,
       appBar: AppBar(
-        backgroundColor: AppColors.background,
+        backgroundColor: palette.background,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         title: Text(
@@ -244,6 +245,7 @@ class _DetailsBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     final image = details.imageUrl ?? fallbackImage;
     final synopsis = details.synopsis;
     final background = details.background;
@@ -277,11 +279,17 @@ class _DetailsBody extends StatelessWidget {
                 ],
                 if (synopsis != null) ...[
                   const _SectionTitle('Synopsis'),
-                  Text(synopsis, style: _bodyStyle),
+                  Text(
+                    synopsis,
+                    style: TextStyle(fontSize: 14, height: 1.5, color: palette.lavender),
+                  ),
                 ],
                 if (background != null) ...[
                   const _SectionTitle('Background'),
-                  Text(background, style: _bodyStyle),
+                  Text(
+                    background,
+                    style: TextStyle(fontSize: 14, height: 1.5, color: palette.lavender),
+                  ),
                 ],
                 _Chips(title: 'Genres', items: details.genres),
                 _Chips(title: 'Themes', items: details.themes),
@@ -297,8 +305,6 @@ class _DetailsBody extends StatelessWidget {
     );
   }
 }
-
-const _bodyStyle = TextStyle(fontSize: 14, height: 1.5, color: AppColors.lavender);
 
 /// Episode progress section with checkboxes, watched count, total, and percent.
 class _EpisodeProgress extends StatefulWidget {
@@ -358,6 +364,7 @@ class _EpisodeProgressState extends State<_EpisodeProgress> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     final p = widget.progress;
     final total = widget.episodes;
 
@@ -368,10 +375,10 @@ class _EpisodeProgressState extends State<_EpisodeProgress> {
     // Loading state
     if (p.status == EpisodeProgressStatus.loading &&
         p.completedEpisodes.isEmpty) {
-      return const Center(
+      return Center(
         child: Padding(
-          padding: EdgeInsets.all(16),
-          child: CircularProgressIndicator(color: AppColors.violet),
+          padding: const EdgeInsets.all(16),
+          child: CircularProgressIndicator(color: palette.violet),
         ),
       );
     }
@@ -383,12 +390,12 @@ class _EpisodeProgressState extends State<_EpisodeProgress> {
         children: [
           Text(
             p.errorMessage ?? 'Could not load episode progress.',
-            style: const TextStyle(fontSize: 13, color: AppColors.mutedText),
+            style: TextStyle(fontSize: 13, color: palette.mutedText),
           ),
           const SizedBox(height: 8),
           TextButton(
             onPressed: () => p.sync(force: true),
-            style: TextButton.styleFrom(foregroundColor: AppColors.link),
+            style: TextButton.styleFrom(foregroundColor: palette.link),
             child: const Text('Retry'),
           ),
         ],
@@ -399,7 +406,7 @@ class _EpisodeProgressState extends State<_EpisodeProgress> {
     if (!p.isSignedIn) {
       return Text(
         episodeProgressSignInHint,
-        style: const TextStyle(fontSize: 13, color: AppColors.mutedText),
+        style: TextStyle(fontSize: 13, color: palette.mutedText),
       );
     }
 
@@ -414,7 +421,7 @@ class _EpisodeProgressState extends State<_EpisodeProgress> {
       children: [
         Text(
           '$watched / $total episodes$percentText',
-          style: const TextStyle(fontSize: 13, color: AppColors.mutedText),
+          style: TextStyle(fontSize: 13, color: palette.mutedText),
         ),
         const SizedBox(height: 8),
         Wrap(
@@ -430,7 +437,7 @@ class _EpisodeProgressState extends State<_EpisodeProgress> {
                   onChanged: p.isPending(i)
                       ? null
                       : (value) => _toggle(i, value ?? false),
-                  activeColor: AppColors.violet,
+                  activeColor: palette.violet,
                 ),
               ),
           ],
@@ -448,6 +455,7 @@ class _Header extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     final japanese = details.titleJapanese;
     return Stack(
       children: [
@@ -458,12 +466,12 @@ class _Header extends StatelessWidget {
         ),
         Positioned.fill(
           child: DecoratedBox(
-            decoration: const BoxDecoration(
+            decoration: BoxDecoration(
               gradient: LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
-                colors: [Color(0x00080610), AppColors.background],
-                stops: [0.4, 1],
+                colors: [const Color(0x00080610), palette.background],
+                stops: const [0.4, 1],
               ),
             ),
           ),
@@ -481,7 +489,7 @@ class _Header extends StatelessWidget {
               ),
               if (japanese != null) ...[
                 const SizedBox(height: 4),
-                Text(japanese, style: const TextStyle(fontSize: 14, color: AppColors.mutedText)),
+                Text(japanese, style: TextStyle(fontSize: 14, color: palette.mutedText)),
               ],
               if (details.alternativeTitles.isNotEmpty) ...[
                 const SizedBox(height: 4),
@@ -489,7 +497,7 @@ class _Header extends StatelessWidget {
                   details.alternativeTitles.take(3).join(' · '),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 12, color: AppColors.mutedText),
+                  style: TextStyle(fontSize: 12, color: palette.mutedText),
                 ),
               ],
             ],
@@ -532,14 +540,15 @@ class _StatTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     return Expanded(
       child: Container(
         margin: const EdgeInsets.symmetric(horizontal: 3),
         padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
         decoration: BoxDecoration(
-          color: AppColors.card,
+          color: palette.card,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: AppColors.cardBorder),
+          border: Border.all(color: palette.cardBorder),
         ),
         child: Column(
           children: [
@@ -550,7 +559,7 @@ class _StatTile extends StatelessWidget {
               style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 2),
-            Text(label, style: const TextStyle(fontSize: 11, color: AppColors.mutedText)),
+            Text(label, style: TextStyle(fontSize: 11, color: palette.mutedText)),
           ],
         ),
       ),
@@ -573,13 +582,14 @@ class _WatchlistButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     return SizedBox(
       height: 50,
       child: FilledButton(
         onPressed: pending ? null : onPressed,
         style: FilledButton.styleFrom(
-          backgroundColor: added ? AppColors.navPill : AppColors.purple,
-          foregroundColor: Colors.white,
+          backgroundColor: added ? palette.navPill : palette.purple,
+          foregroundColor: added ? palette.lavender : Colors.white,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         ),
         child: Text(
@@ -617,6 +627,7 @@ class _Chips extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     if (items.isEmpty) return const SizedBox.shrink();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -630,12 +641,12 @@ class _Chips extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                 decoration: BoxDecoration(
-                  color: AppColors.navPill,
+                  color: palette.navPill,
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Text(
                   item,
-                  style: const TextStyle(fontSize: 12, color: AppColors.lavender),
+                  style: TextStyle(fontSize: 12, color: palette.lavender),
                 ),
               ),
           ],
@@ -775,6 +786,7 @@ class _StreamingCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     return InkWell(
       onTap: () {
         onOpen?.call(link);
@@ -783,7 +795,7 @@ class _StreamingCard extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
-          color: AppColors.navPill,
+          color: palette.navPill,
           borderRadius: BorderRadius.circular(20),
         ),
         child: Row(
@@ -791,16 +803,16 @@ class _StreamingCard extends StatelessWidget {
           children: [
             Text(
               link.name ?? '',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
-                color: AppColors.lavender,
+                color: palette.lavender,
               ),
             ),
             const SizedBox(width: 4),
-            const Icon(
+            Icon(
               Icons.open_in_new,
               size: 16,
-              color: AppColors.mutedText,
+              color: palette.mutedText,
             ),
           ],
         ),
@@ -821,13 +833,14 @@ class _YouTubeThumbnail extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     final imageUrl =
         'https://img.youtube.com/vi/$youtubeId/hqdefault.jpg';
 
-    const placeholder = ColoredBox(
-      color: AppColors.surface,
+    final placeholder = ColoredBox(
+      color: palette.surface,
       child: Center(
-        child: Icon(Icons.image_outlined, color: AppColors.violet),
+        child: Icon(Icons.image_outlined, color: palette.violet),
       ),
     );
 
@@ -852,6 +865,7 @@ class _InfoCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     final rows = <(String, String?)>[
       ('Aired', details.aired),
       ('Broadcast', details.broadcast),
@@ -872,9 +886,10 @@ class _InfoCard extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: AppColors.card,
+          color: palette.card,
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: AppColors.cardBorder),
+          border: Border.all(color: palette.cardBorder),
+          boxShadow: palette.cardShadow,
         ),
         child: Column(
           children: [
@@ -888,13 +903,13 @@ class _InfoCard extends StatelessWidget {
                       width: 100,
                       child: Text(
                         label,
-                        style: const TextStyle(fontSize: 13, color: AppColors.mutedText),
+                        style: TextStyle(fontSize: 13, color: palette.mutedText),
                       ),
                     ),
                     Expanded(
                       child: Text(
                         value!,
-                        style: const TextStyle(fontSize: 13, color: AppColors.text),
+                        style: TextStyle(fontSize: 13, color: palette.text),
                       ),
                     ),
                   ],

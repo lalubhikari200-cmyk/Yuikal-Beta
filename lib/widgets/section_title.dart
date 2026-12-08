@@ -33,7 +33,7 @@ class SectionTitle extends StatelessWidget {
           TextButton(
             onPressed: onSeeAll ?? () => showMessage(context, '$title list is coming later'),
             style: TextButton.styleFrom(
-              foregroundColor: AppColors.link,
+              foregroundColor: context.palette.link,
               padding: EdgeInsets.zero,
             ),
             child: const Text('See all', style: TextStyle(fontSize: 13)),

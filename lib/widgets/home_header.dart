@@ -12,11 +12,12 @@ class HomeHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     return Column(
       children: [
         Row(
           children: [
-            const Expanded(
+            Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -24,14 +25,19 @@ class HomeHeader extends StatelessWidget {
                     TextSpan(
                       text: 'YUI',
                       children: [
-                        TextSpan(text: 'KAL', style: TextStyle(color: AppColors.violet)),
+                        TextSpan(text: 'KAL', style: TextStyle(color: palette.violet)),
                       ],
                     ),
-                    style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800, letterSpacing: 5),
+                    style: TextStyle(
+                      fontSize: 28,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 5,
+                      color: palette.text,
+                    ),
                   ),
                   Text(
                     'Your Anime World, Connected.',
-                    style: TextStyle(fontSize: 13, color: AppColors.mutedText),
+                    style: TextStyle(fontSize: 13, color: palette.mutedText),
                   ),
                 ],
               ),
@@ -41,10 +47,10 @@ class HomeHeader extends StatelessWidget {
               onPressed: () => showMessage(context, 'Notifications are coming later'),
               style: IconButton.styleFrom(
                 fixedSize: const Size(44, 44),
-                backgroundColor: AppColors.surface,
-                side: const BorderSide(color: AppColors.border),
+                backgroundColor: palette.surface,
+                side: BorderSide(color: palette.border),
               ),
-              icon: const Icon(Icons.notifications_none_rounded, size: 22, color: AppColors.lavender),
+              icon: Icon(Icons.notifications_none_rounded, size: 22, color: palette.lavender),
             ),
           ],
         ),

@@ -65,6 +65,7 @@ class _TrendingBannerState extends State<TrendingBanner> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     return Column(
       children: [
         SizedBox(
@@ -90,7 +91,7 @@ class _TrendingBannerState extends State<TrendingBanner> {
                 width: i == _page ? 20 : 5,
                 height: 5,
                 decoration: BoxDecoration(
-                  color: i == _page ? AppColors.violet : const Color(0xFF3A3050),
+                  color: i == _page ? palette.violet : palette.dotInactive,
                   borderRadius: BorderRadius.circular(3),
                 ),
               ),
@@ -101,6 +102,7 @@ class _TrendingBannerState extends State<TrendingBanner> {
   }
 
   Widget _slide(Anime anime, int rank) {
+    final palette = context.palette;
     final added = _service.isSaved(anime.id);
     final pending = _service.isPending(anime.id);
     final subtitle = [
@@ -113,7 +115,7 @@ class _TrendingBannerState extends State<TrendingBanner> {
       child: Container(
         foregroundDecoration: BoxDecoration(
           borderRadius: BorderRadius.circular(22),
-          border: Border.all(color: AppColors.bannerBorder),
+          border: Border.all(color: palette.bannerBorder),
         ),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(22),
@@ -153,7 +155,7 @@ class _TrendingBannerState extends State<TrendingBanner> {
                       FilledButton(
                         onPressed: pending ? null : () => _toggle(anime.id),
                         style: FilledButton.styleFrom(
-                          backgroundColor: AppColors.purple,
+                          backgroundColor: palette.purple,
                           foregroundColor: Colors.white,
                           padding: const EdgeInsets.symmetric(horizontal: 14),
                           shape: RoundedRectangleBorder(
