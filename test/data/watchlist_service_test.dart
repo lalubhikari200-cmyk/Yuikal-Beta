@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:yuikal/data/supabase/watchlist_service.dart';
 import 'package:yuikal/models/anime.dart';
+import 'package:yuikal/models/watchlist_entry.dart';
 
 import '../fakes.dart';
 
@@ -292,6 +293,207 @@ void main() {
 
       expect(afterSync, greaterThan(0));
       expect(notifications, greaterThan(afterSync));
+    });
+  });
+
+  group('WatchlistService entries & updateStatus', () {
+    test('sync fetches typed WatchlistEntry status and createdAt', () async {
+      final created = DateTime.utc(2026, 12, 1, 9, 30);
+      final store = FakeWatchlistStore()
+        ..entries['user-1'] = {
+          _a: WatchlistEntry(
+            provider: AnimeIdSource.myAnimeList,
+            providerAnimeId: 1,
+            status: WatchlistEntryStatus.watching,
+            createdAt: created,
+          ),
+          _b: const WatchlistEntry(
+            provider: AnimeIdSource.myAnimeList,
+            providerAnimeId: 2,
+            status: WatchlistEntryStatus.completed,
+          ),
+        };
+      final session = FakeSession()..id = 'user-1';
+      final service = _service(store, session);
+
+      await service.sync();
+
+      expect(service.savedIds, [_a, _b]);
+      expect(service.entries, hasLength(2));
+      expect(service.statusFor(_a), WatchlistEntryStatus.watching);
+      expect(service.entryFor(_a)?.createdAt, created);
+      expect(service.statusFor(_b), WatchlistEntryStatus.completed);
+    });
+
+    test('updateStatus updates the user row optimistically and preserves createdAt', () async {
+      final created = DateTime.utc(2026, 12, 2, 12);
+      final store = FakeWatchlistStore()
+        ..entries['user-1'] = {
+          _a: WatchlistEntry(
+            provider: AnimeIdSource.myAnimeList,
+            providerAnimeId: 1,
+            status: WatchlistEntryStatus.planning,
+            createdAt: created,
+          ),
+        };
+      final session = FakeSession()..id = 'user-1';
+      final service = _service(store, session);
+      await service.sync();
+
+      final gate = Completer<void>();
+      store.writeGate = gate;
+      final pending = service.updateStatus(_a, WatchlistEntryStatus.watching);
+
+      expect(service.isPending(_a), isTrue);
+      expect(service.statusFor(_a), WatchlistEntryStatus.watching);
+
+      gate.complete();
+      await pending;
+
+      expect(service.isPending(_a), isFalse);
+      expect(service.statusFor(_a), WatchlistEntryStatus.watching);
+      expect(service.entryFor(_a)?.createdAt, created);
+      expect(store.updateStatusCalls, 1);
+      expect(store.lastUpdatedUserId, 'user-1');
+      expect(
+        store.entries['user-1']![_a]!.status,
+        WatchlistEntryStatus.watching,
+      );
+    });
+
+    test('a failed updateStatus rolls back to previous status and throws friendly error', () async {
+      final store = FakeWatchlistStore()
+        ..entries['user-1'] = {
+          _a: const WatchlistEntry(
+            provider: AnimeIdSource.myAnimeList,
+            providerAnimeId: 1,
+            status: WatchlistEntryStatus.watching,
+          ),
+        };
+      final session = FakeSession()..id = 'user-1';
+      final service = _service(store, session);
+      await service.sync();
+      store.writeError = Exception('Postgres timeout');
+
+      await expectLater(
+        service.updateStatus(_a, WatchlistEntryStatus.completed),
+        throwsA(
+          isA<WatchlistException>().having(
+            (e) => e.message,
+            'message',
+            allOf(
+              contains('Could not update your watchlist'),
+              isNot(contains('Postgres')),
+            ),
+          ),
+        ),
+      );
+
+      expect(service.statusFor(_a), WatchlistEntryStatus.watching);
+      expect(service.isPending(_a), isFalse);
+    });
+
+    test('duplicate updateStatus while pending sends only one write', () async {
+      final store = FakeWatchlistStore()..rows['user-1'] = {_a};
+      final session = FakeSession()..id = 'user-1';
+      final service = _service(store, session);
+      await service.sync();
+
+      final gate = Completer<void>();
+      store.writeGate = gate;
+      final first = service.updateStatus(_a, WatchlistEntryStatus.watching);
+      expect(service.isPending(_a), isTrue);
+
+      await service.updateStatus(_a, WatchlistEntryStatus.completed);
+      gate.complete();
+      await first;
+
+      expect(store.updateStatusCalls, 1);
+      expect(service.statusFor(_a), WatchlistEntryStatus.watching);
+      expect(service.isPending(_a), isFalse);
+    });
+
+    test('signed-out updateStatus throws sign-in error and writes nothing', () async {
+      final store = FakeWatchlistStore();
+      final session = FakeSession();
+      final service = _service(store, session);
+
+      await expectLater(
+        service.updateStatus(_a, WatchlistEntryStatus.watching),
+        throwsA(
+          isA<WatchlistException>().having(
+            (e) => e.message,
+            'message',
+            contains('Sign in'),
+          ),
+        ),
+      );
+      expect(store.updateStatusCalls, 0);
+    });
+
+    test('updateStatus refuses before sync is ready or when anime is not saved', () async {
+      final store = FakeWatchlistStore();
+      final session = FakeSession()..id = 'user-1';
+      final service = _service(store, session);
+
+      await expectLater(
+        service.updateStatus(_a, WatchlistEntryStatus.watching),
+        throwsA(isA<WatchlistException>()),
+      );
+
+      await service.sync();
+      await expectLater(
+        service.updateStatus(_a, WatchlistEntryStatus.watching),
+        throwsA(
+          isA<WatchlistException>().having(
+            (e) => e.message,
+            'message',
+            contains('Add this anime'),
+          ),
+        ),
+      );
+      expect(store.updateStatusCalls, 0);
+    });
+
+    test('account switch clears old statuses and isolates pending failure', () async {
+      final store = FakeWatchlistStore()
+        ..entries['user-1'] = {
+          _a: const WatchlistEntry(
+            provider: AnimeIdSource.myAnimeList,
+            providerAnimeId: 1,
+            status: WatchlistEntryStatus.watching,
+          ),
+        }
+        ..entries['user-2'] = {
+          _a: const WatchlistEntry(
+            provider: AnimeIdSource.myAnimeList,
+            providerAnimeId: 1,
+            status: WatchlistEntryStatus.completed,
+          ),
+        };
+      final session = FakeSession()..id = 'user-1';
+      final service = _service(store, session);
+      await service.sync();
+      expect(service.statusFor(_a), WatchlistEntryStatus.watching);
+
+      final gate = Completer<void>();
+      store.writeGate = gate;
+      store.writeError = Exception('network dropped');
+      final staleUpdate =
+          service.updateStatus(_a, WatchlistEntryStatus.dropped);
+
+      // Switch to user-2 while user-1's write is still in flight.
+      session.id = 'user-2';
+      store.writeGate = null;
+      await service.sync();
+      expect(service.statusFor(_a), WatchlistEntryStatus.completed);
+      expect(service.isPending(_a), isFalse);
+
+      // Let user-1's failed write finish; user-2's state must not be rolled back.
+      gate.complete();
+      await expectLater(staleUpdate, throwsA(isA<WatchlistException>()));
+      expect(service.statusFor(_a), WatchlistEntryStatus.completed);
+      expect(service.isPending(_a), isFalse);
     });
   });
 }

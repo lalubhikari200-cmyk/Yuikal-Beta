@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../models/anime.dart';
+import '../../models/watchlist_entry.dart';
 import 'supabase_client.dart';
 
 /// Shown when a signed-out user tries to use the wishlist.
@@ -23,12 +24,19 @@ class WatchlistException implements Exception {
 /// Only [SupabaseWatchlistStore] knows table and column names. Screens use
 /// [WatchlistService], which adds the signed-in check and friendly errors.
 abstract interface class WatchlistStore {
-  Future<List<AnimeId>> fetch(String userId);
+  Future<List<WatchlistEntry>> fetch(String userId);
 
   /// Adding an anime that is already saved does nothing.
   Future<void> add(String userId, AnimeId id);
 
   Future<void> remove(String userId, AnimeId id);
+
+  /// Updates the watch status for an existing saved anime belonging to [userId].
+  Future<void> updateStatus(
+    String userId,
+    AnimeId id,
+    WatchlistEntryStatus status,
+  );
 }
 
 /// Talks to Supabase. Row Level Security also limits every call to the
@@ -46,6 +54,15 @@ class SupabaseWatchlistStore implements WatchlistStore {
   /// Must match the unique constraint `watchlist_unique_anime`.
   static const _conflictColumns = 'user_id,provider,provider_anime_id';
 
+  /// Matches the `watchlist_status_allowed` database check constraint.
+  static const _allowedStatuses = {
+    'planning',
+    'watching',
+    'completed',
+    'on_hold',
+    'dropped',
+  };
+
   SupabaseClient _client() {
     final client = _clientProvider();
     if (client == null) {
@@ -55,19 +72,19 @@ class SupabaseWatchlistStore implements WatchlistStore {
   }
 
   @override
-  Future<List<AnimeId>> fetch(String userId) async {
+  Future<List<WatchlistEntry>> fetch(String userId) async {
     final rows = await _client()
         .from(_table)
-        .select('provider, provider_anime_id')
+        .select('provider, provider_anime_id, status, created_at')
         .eq('user_id', userId)
         .order('created_at', ascending: false);
 
-    final ids = <AnimeId>[];
+    final entries = <WatchlistEntry>[];
     for (final row in rows) {
-      final id = _toAnimeId(row);
-      if (id != null) ids.add(id);
+      final entry = WatchlistEntry.tryFromMap(row);
+      if (entry != null) entries.add(entry);
     }
-    return ids;
+    return entries;
   }
 
   @override
@@ -93,15 +110,21 @@ class SupabaseWatchlistStore implements WatchlistStore {
         .eq('provider_anime_id', id.value);
   }
 
-  /// Rows from providers this app does not know are skipped.
-  static AnimeId? _toAnimeId(Map<String, dynamic> row) {
-    final provider = row['provider'];
-    final value = row['provider_anime_id'];
-    if (value is! int) return null;
-    for (final source in AnimeIdSource.values) {
-      if (source.databaseValue == provider) return AnimeId(source, value);
+  @override
+  Future<void> updateStatus(
+    String userId,
+    AnimeId id,
+    WatchlistEntryStatus status,
+  ) async {
+    if (!_allowedStatuses.contains(status.databaseValue)) {
+      throw const WatchlistException('Invalid watchlist status.');
     }
-    return null;
+    await _client()
+        .from(_table)
+        .update({'status': status.databaseValue})
+        .eq('user_id', userId)
+        .eq('provider', id.source.databaseValue)
+        .eq('provider_anime_id', id.value);
   }
 }
 
@@ -119,10 +142,11 @@ class WatchlistService extends ChangeNotifier {
   final WatchlistStore _store;
   final String? Function() _userId;
 
-  final _saved = <AnimeId>{};
+  final _entries = <AnimeId, WatchlistEntry>{};
   final _pending = <AnimeId>{};
   String? _loadedFor;
   String? _syncingFor;
+  int _generation = 0;
   WatchlistStatus _status = WatchlistStatus.idle;
   String? _error;
 
@@ -133,13 +157,24 @@ class WatchlistService extends ChangeNotifier {
 
   bool get isSignedIn => _userId() != null;
 
-  bool isSaved(AnimeId id) => _saved.contains(id);
+  bool isSaved(AnimeId id) => _entries.containsKey(id);
 
   /// Every saved anime for the signed-in user, in the order they were
   /// loaded in (newest first, same order [WatchlistStore.fetch] returns).
-  List<AnimeId> get savedIds => List.unmodifiable(_saved);
+  List<AnimeId> get savedIds => List.unmodifiable(_entries.keys);
 
-  /// True while a save or remove for [id] is still waiting for the server.
+  /// Typed watchlist entries for the signed-in user, in the same order as
+  /// [savedIds].
+  List<WatchlistEntry> get entries => List.unmodifiable(_entries.values);
+
+  /// Returns the cached entry for [id], or `null` if not saved.
+  WatchlistEntry? entryFor(AnimeId id) => _entries[id];
+
+  /// Returns the saved watch status for [id], or `null` if not saved.
+  WatchlistEntryStatus? statusFor(AnimeId id) => _entries[id]?.status;
+
+  /// True while a save, remove, or status update for [id] is still waiting
+  /// for the server.
   bool isPending(AnimeId id) => _pending.contains(id);
 
   /// Loads the signed-in user's wishlist into memory.
@@ -154,7 +189,8 @@ class WatchlistService extends ChangeNotifier {
     if (!force && (_syncingFor == userId || _loadedFor == userId)) return;
     if (_loadedFor != userId) {
       // Never show the previous account's list while this one loads.
-      _saved.clear();
+      _generation++;
+      _entries.clear();
       _pending.clear();
       _loadedFor = null;
     }
@@ -164,12 +200,13 @@ class WatchlistService extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final ids = await _store.fetch(userId);
+      final fetched = await _store.fetch(userId);
       // Signed out or switched accounts while loading: drop this result.
       if (_userId() != userId) return;
-      _saved
-        ..clear()
-        ..addAll(ids);
+      _entries.clear();
+      for (final entry in fetched) {
+        _entries[entry.animeId] = entry;
+      }
       _loadedFor = userId;
       _status = WatchlistStatus.ready;
     } catch (_) {
@@ -184,7 +221,8 @@ class WatchlistService extends ChangeNotifier {
 
   /// Forgets the in-memory list. Call on sign-out.
   void clear() {
-    _saved.clear();
+    _generation++;
+    _entries.clear();
     _pending.clear();
     _loadedFor = null;
     _syncingFor = null;
@@ -207,26 +245,91 @@ class WatchlistService extends ChangeNotifier {
     }
     if (_pending.contains(id)) return;
 
-    final wasSaved = _saved.contains(id);
+    final existing = _entries[id];
+    final wasSaved = existing != null;
+    final opGeneration = _generation;
     _pending.add(id);
-    _setSaved(id, !wasSaved);
+    if (wasSaved) {
+      _entries.remove(id);
+    } else {
+      _entries[id] = WatchlistEntry(
+        provider: id.source,
+        providerAnimeId: id.value,
+      );
+    }
     notifyListeners();
     try {
       await (wasSaved ? _remove(id) : _add(id));
     } catch (_) {
-      if (_userId() == userId) _setSaved(id, wasSaved);
+      if (_generation == opGeneration && _userId() == userId) {
+        if (wasSaved) {
+          _entries[id] = existing;
+        } else {
+          _entries.remove(id);
+        }
+      }
       rethrow;
     } finally {
-      _pending.remove(id);
-      notifyListeners();
+      if (_generation == opGeneration) {
+        _pending.remove(id);
+        notifyListeners();
+      }
     }
   }
 
-  void _setSaved(AnimeId id, bool saved) {
-    if (saved) {
-      _saved.add(id);
-    } else {
-      _saved.remove(id);
+  /// Updates the status for a saved anime [id] to [newStatus].
+  ///
+  /// The change shows immediately and rolls back if the server refuses it.
+  /// Calls while another operation for the same anime is pending are ignored.
+  /// Throws [WatchlistException] on failure or invalid preconditions.
+  Future<void> updateStatus(
+    AnimeId id,
+    WatchlistEntryStatus newStatus,
+  ) async {
+    final userId = _requireUser();
+    if (_status != WatchlistStatus.ready) {
+      throw const WatchlistException(
+        'Your watchlist is not ready yet. Try again in a moment.',
+      );
+    }
+    if (!SupabaseWatchlistStore._allowedStatuses
+        .contains(newStatus.databaseValue)) {
+      throw const WatchlistException('Invalid watchlist status.');
+    }
+    if (_pending.contains(id)) return;
+
+    final existing = _entries[id];
+    if (existing == null) {
+      throw const WatchlistException(
+        'Add this anime to your watchlist before updating its status.',
+      );
+    }
+    if (existing.status == newStatus) return;
+
+    final opGeneration = _generation;
+    _pending.add(id);
+    _entries[id] = WatchlistEntry(
+      provider: existing.provider,
+      providerAnimeId: existing.providerAnimeId,
+      status: newStatus,
+      createdAt: existing.createdAt,
+    );
+    notifyListeners();
+
+    try {
+      await _persistStatus(id, newStatus);
+    } catch (_) {
+      if (_generation == opGeneration &&
+          _userId() == userId &&
+          _entries.containsKey(id)) {
+        _entries[id] = existing;
+      }
+      rethrow;
+    } finally {
+      if (_generation == opGeneration) {
+        _pending.remove(id);
+        notifyListeners();
+      }
     }
   }
 
@@ -251,6 +354,18 @@ class WatchlistService extends ChangeNotifier {
     final userId = _requireUser();
     try {
       await _store.remove(userId, id);
+    } catch (error) {
+      throw _friendly(error);
+    }
+  }
+
+  Future<void> _persistStatus(
+    AnimeId id,
+    WatchlistEntryStatus status,
+  ) async {
+    final userId = _requireUser();
+    try {
+      await _store.updateStatus(userId, id, status);
     } catch (error) {
       throw _friendly(error);
     }

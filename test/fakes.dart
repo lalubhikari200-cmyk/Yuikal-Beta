@@ -5,6 +5,7 @@ import 'package:yuikal/data/supabase/episode_progress_service.dart';
 import 'package:yuikal/data/supabase/watchlist_service.dart';
 import 'package:yuikal/models/anime.dart';
 import 'package:yuikal/models/anime_details.dart';
+import 'package:yuikal/models/watchlist_entry.dart';
 
 // Used only by tests. The app itself always uses a real data source.
 
@@ -76,6 +77,7 @@ class FakeSession {
 /// In-memory stand-in for the `watchlist_entries` table, keyed by user id.
 class FakeWatchlistStore implements WatchlistStore {
   final rows = <String, Set<AnimeId>>{};
+  final entries = <String, Map<AnimeId, WatchlistEntry>>{};
 
   /// When set, the next call of that kind fails with this error.
   Object? fetchError;
@@ -90,15 +92,36 @@ class FakeWatchlistStore implements WatchlistStore {
   int fetchCalls = 0;
   int addCalls = 0;
   int removeCalls = 0;
+  int updateStatusCalls = 0;
+  String? lastUpdatedUserId;
 
   @override
-  Future<List<AnimeId>> fetch(String userId) async {
+  Future<List<WatchlistEntry>> fetch(String userId) async {
     fetchCalls++;
     final gate = fetchGate;
     if (gate != null) await gate.future;
     final error = fetchError;
     if (error != null) throw error;
-    return rows[userId]?.toList() ?? <AnimeId>[];
+
+    final result = <WatchlistEntry>[];
+    final seen = <AnimeId>{};
+    final userEntries = entries[userId];
+    if (userEntries != null) {
+      for (final entry in userEntries.values) {
+        if (seen.add(entry.animeId)) result.add(entry);
+      }
+    }
+    final userRows = rows[userId];
+    if (userRows != null) {
+      for (final id in userRows) {
+        if (seen.add(id)) {
+          result.add(
+            WatchlistEntry(provider: id.source, providerAnimeId: id.value),
+          );
+        }
+      }
+    }
+    return result;
   }
 
   @override
@@ -109,6 +132,10 @@ class FakeWatchlistStore implements WatchlistStore {
     final error = writeError;
     if (error != null) throw error;
     rows.putIfAbsent(userId, () => <AnimeId>{}).add(id);
+    entries.putIfAbsent(userId, () => <AnimeId, WatchlistEntry>{}).putIfAbsent(
+          id,
+          () => WatchlistEntry(provider: id.source, providerAnimeId: id.value),
+        );
   }
 
   @override
@@ -119,6 +146,39 @@ class FakeWatchlistStore implements WatchlistStore {
     final error = writeError;
     if (error != null) throw error;
     rows[userId]?.remove(id);
+    entries[userId]?.remove(id);
+  }
+
+  @override
+  Future<void> updateStatus(
+    String userId,
+    AnimeId id,
+    WatchlistEntryStatus status,
+  ) async {
+    updateStatusCalls++;
+    lastUpdatedUserId = userId;
+    final gate = writeGate;
+    if (gate != null) await gate.future;
+    final error = writeError;
+    if (error != null) throw error;
+
+    final userEntries =
+        entries.putIfAbsent(userId, () => <AnimeId, WatchlistEntry>{});
+    final existing = userEntries[id];
+    if (existing != null) {
+      userEntries[id] = WatchlistEntry(
+        provider: existing.provider,
+        providerAnimeId: existing.providerAnimeId,
+        status: status,
+        createdAt: existing.createdAt,
+      );
+    } else if (rows[userId]?.contains(id) == true) {
+      userEntries[id] = WatchlistEntry(
+        provider: id.source,
+        providerAnimeId: id.value,
+        status: status,
+      );
+    }
   }
 }
 
