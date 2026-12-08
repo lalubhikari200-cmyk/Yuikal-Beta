@@ -117,4 +117,56 @@ void main() {
 
     await expectLater(repository.movies(), throwsA(isA<AnimeException>()));
   });
+
+  test('an empty Home list from one source does not stop the next source',
+      () async {
+    final first = FakeSource((_) => <Anime>[]);
+    final second = FakeSource((_) => [anime(2, 'From Backup')]);
+    final repository = AnimeRepository([first, second]);
+
+    expect((await repository.trending()).single.title, 'From Backup');
+    expect(first.calls, ['trending']);
+    expect(second.calls, ['trending']);
+
+    // The good answer is cached as fresh, so no source is asked again.
+    await repository.trending();
+    expect(first.calls, hasLength(1));
+    expect(second.calls, hasLength(1));
+  });
+
+  test('when every source is empty the result is empty but not remembered',
+      () async {
+    final first = FakeSource((_) => <Anime>[]);
+    final second = FakeSource((_) => <Anime>[]);
+    final repository = AnimeRepository([first, second]);
+
+    expect(await repository.ongoing(), isEmpty);
+    expect(await repository.ongoing(), isEmpty);
+    expect(first.calls, hasLength(2));
+    expect(second.calls, hasLength(2));
+  });
+
+  test('older data wins when one source fails and the other is empty',
+      () async {
+    var now = DateTime(2026, 1, 1);
+    var working = true;
+    final first = FakeSource((_) => working ? [anime(1, 'Saved')] : throw offline);
+    final second = FakeSource((_) => <Anime>[]);
+    final repository = AnimeRepository([first, second], clock: () => now);
+
+    await repository.upcoming();
+    working = false;
+    now = now.add(const Duration(minutes: 10));
+    expect((await repository.upcoming()).single.title, 'Saved');
+  });
+
+  test('empty because of one failure and one empty answer is empty, not an error',
+      () async {
+    final repository = AnimeRepository([
+      FakeSource((_) => throw offline),
+      FakeSource((_) => <Anime>[]),
+    ]);
+
+    expect(await repository.recentlyAired(), isEmpty);
+  });
 }

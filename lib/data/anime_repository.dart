@@ -134,6 +134,7 @@ class AnimeRepository {
         : null;
 
     AnimeException? failure;
+    var gotEmpty = false;
     for (final source in sourceList) {
       try {
         final seen = <AnimeId>{};
@@ -141,10 +142,11 @@ class AnimeRepository {
           (await request(source)).where((anime) => seen.add(anime.id)),
         );
         if (result.isEmpty && !isSearch) {
-          // An empty Home list is more likely a server hiccup than the truth.
-          // Keep showing older data when there is some, and never remember
-          // the empty answer, so Retry asks the server again.
-          return older ?? result;
+          // An empty Home list is more likely a server hiccup than the truth,
+          // so the next source still gets its turn and the empty answer is
+          // never remembered: Retry asks the server again.
+          gotEmpty = true;
+          continue;
         }
         _cache.remove(key);
         if (_cache.length >= 50) _cache.remove(_cache.keys.first);
@@ -165,6 +167,7 @@ class AnimeRepository {
     }
 
     if (older != null) return older;
+    if (gotEmpty) return const <Anime>[];
     throw failure!;
   }
 }
