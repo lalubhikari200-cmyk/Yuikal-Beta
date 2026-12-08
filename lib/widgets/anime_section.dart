@@ -79,7 +79,7 @@ class _AnimeSectionState extends State<AnimeSection> {
           ? MessageView(error, onRetry: _retry)
           : items == null
               ? SizedBox(height: widget.height, child: const LoadingView())
-              : const MessageView('Nothing to show right now.'),
+              : MessageView('Nothing to show right now.', onRetry: _retry),
     );
   }
 }

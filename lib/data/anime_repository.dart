@@ -6,7 +6,12 @@ import 'anime_exception.dart';
 /// The only door to anime data for the screens.
 ///
 /// Order of attempts: fresh cache, then each data source in turn, then an
-/// older cached copy. The cache lasts only while the app is open.
+/// older cached copy. The cache lasts only while the app is open, lives in
+/// memory only and holds public anime lists, never user data.
+///
+/// Identical requests that are already running share one network call, and a
+/// failure or an empty list is never remembered as fresh, so Retry always
+/// asks the server again.
 class AnimeRepository {
   AnimeRepository(
     List<AnimeDataSource> sources, {
@@ -22,6 +27,7 @@ class AnimeRepository {
   final Duration usableFor;
   final DateTime Function() _now;
   final _cache = <String, (DateTime, List<Anime>)>{};
+  final _inFlight = <String, Future<List<Anime>>>{};
 
   Future<List<Anime>> trending() => _load('trending', (s) => s.trending());
   Future<List<Anime>> ongoing() => _load('ongoing', (s) => s.ongoing());
@@ -34,7 +40,7 @@ class AnimeRepository {
   }
 
   /// Anime movies, when the configured source supports them.
-  Future<List<Anime>> movies() {
+  Future<List<Anime>> movies() async {
     final movieSources = _sources.whereType<AnimeMovieSource>().toList();
     if (movieSources.isEmpty) {
       throw const AnimeException(
@@ -103,7 +109,30 @@ class AnimeRepository {
       return cached.$2;
     }
 
-    final sourceList = sources ?? _sources;
+    // Two screens asking for the same list at once share one request.
+    final running = _inFlight[key];
+    if (running != null) return running;
+
+    final call = _fetch(key, request, sources ?? _sources);
+    _inFlight[key] = call;
+    try {
+      return await call;
+    } finally {
+      if (identical(_inFlight[key], call)) _inFlight.remove(key);
+    }
+  }
+
+  Future<List<Anime>> _fetch(
+    String key,
+    Future<List<Anime>> Function(AnimeDataSource source) request,
+    List<AnimeDataSource> sourceList,
+  ) async {
+    final cached = _cache[key];
+    final isSearch = key.startsWith('search:');
+    final older = cached != null && _now().difference(cached.$1) < usableFor
+        ? cached.$2
+        : null;
+
     AnimeException? failure;
     for (final source in sourceList) {
       try {
@@ -111,6 +140,12 @@ class AnimeRepository {
         final result = List<Anime>.unmodifiable(
           (await request(source)).where((anime) => seen.add(anime.id)),
         );
+        if (result.isEmpty && !isSearch) {
+          // An empty Home list is more likely a server hiccup than the truth.
+          // Keep showing older data when there is some, and never remember
+          // the empty answer, so Retry asks the server again.
+          return older ?? result;
+        }
         _cache.remove(key);
         if (_cache.length >= 50) _cache.remove(_cache.keys.first);
         _cache[key] = (_now(), result);
@@ -129,9 +164,7 @@ class AnimeRepository {
       }
     }
 
-    if (cached != null && _now().difference(cached.$1) < usableFor) {
-      return cached.$2;
-    }
+    if (older != null) return older;
     throw failure!;
   }
 }
